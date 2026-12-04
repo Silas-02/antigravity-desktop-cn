@@ -4,7 +4,7 @@
 
 ## 1. 当前目标与权威基准
 
-- **当前版本**：当前汉化发布版本为 **v2.37.0**，匹配官方 **Antigravity v2.37.0** 客户端。当前版本独立词典固定为 `dicts/release.json`（文件名不随版本变化，版本号仅在本文件与 `README.md` 中维护）；请始终保持版本号、发布日期与 `README.md` 一致。
+- **当前版本**：当前汉化发布版本为 **v2.38.0**，匹配官方 **Antigravity v2.38.0** 客户端。当前版本独立词典固定为 `dicts/release.json`（文件名不随版本变化，版本号仅在本文件与 `README.md` 中维护）；请始终保持版本号、发布日期与 `README.md` 一致。
 - **权威依据**：以仓库实际文件与可执行行为为准。进行版本升级时，直接在 `dicts/release.json` 上审慎增删迁移词条，严禁按版本号新建或重命名字典文件；该文件名须在字母序上排在其他分包字典之后（引擎按文件名排序加载，后加载者覆盖同名键）。保持面向用户的安装、还原、支持平台与路径说明与引擎逻辑严格一致。
 
 ## 2. 词典归属与语义规则
@@ -66,6 +66,6 @@
 
 ## 8. 上下文窗口与速率监控模块（context_monitor.js）
 
-- **挂载与隔离边界**：`context_monitor.js` 由 `localization_engine.js`（第 9.5 步）打包为 `dist/contextMonitor.js` 并通过 `ag-ctx:metrics` IPC 桥接；维护或升级引擎时须保留该挂载点。监控 UI 直接使用简体中文并挂载于带 `data-ag-localization-skip` 标记的 Shadow DOM 中，严禁将其界面文案录入 `dicts/*.json`。
+- **挂载与隔离边界**：`context_monitor.js` 为**可选增强模块**（默认不注入），仅在 `localization_engine.js`（第 9.5 步）显式传入 `--context-monitor` 或通过 `install.sh` / `双击安装中文汉化.bat` 交互选择开启时才打包为 `dist/contextMonitor.js` 并通过 `ag-ctx:metrics` IPC 桥接；维护或升级引擎时须保留该可选挂载点及未启用时的清理逻辑。监控 UI 直接使用简体中文并挂载于带 `data-ag-localization-skip` 标记的 Shadow DOM 中，严禁将其界面文案录入 `dicts/*.json`。
 - **只读采集与动态模型映射**：指标采集必须经主进程内置 `./languageServer` 通道并保持流式白名单裁剪（不驻留对话/文件正文），严禁扫描或读取 `language_server` 二进制；模型显示名优先通过 `GetUserStatus` 动态获取客户端配置并辅以通用清洗，禁止硬编码特定内部占位符或第三方模型代号对照表。
 - **跨平台与自检要求**：路径分类正则与主进程探测逻辑须同时兼容 Windows、macOS 与 Linux，严禁写入硬编码系统路径或调用平台专属进程探测命令；修改 `context_monitor.js` 后须执行 `node -c context_monitor.js` 与 `node scripts/ag_audit.js check` 校验。

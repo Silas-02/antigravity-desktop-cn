@@ -22,7 +22,7 @@ description: >-
    - 涵盖 Canva, Figma, Linear, Atlassian, Dropbox, Zapier, Zoho, Datadog, Supabase, Vercel 等由官方精选和认证的合作伙伴套件。
 
 3. **官方 MCP 服务器商店目录**（`MCP Store`）：
-   - 官方实时接口：调用官方 `language_server` 的 `GetAvailableCascadePlugins` 获取当前版本官方全量 MCP 服务器清单及描述；适配 Antigravity v2.34.0+ 时自动以隔离临时目录（`--gemini_dir` + `--headless` + `--exit_on_stdin_close`）短生命周期拉起独立无头实例查询，不触碰运行中客户端进程凭据且无需提前开启桌面端（旧版仍支持快速复用运行态实例）。
+   - 官方实时接口：调用官方 `language_server` 的 `GetAvailableCascadePlugins` 获取当前版本官方全量 MCP 服务器清单及描述；适配 Antigravity v2.34.0+ 时自动以隔离临时目录（`--gemini_dir` + `--standalone` + `--exit_on_stdin_close`）短生命周期拉起独立实例查询，不触碰运行中客户端进程凭据且无需提前开启桌面端（旧版仍支持快速复用运行态实例）。
    - 独立词典归属：统一且仅收录在 `dicts/page_mcp_knowledge.json`，**与 `dicts/marketplace_plugins.json` 保持分包独立，严禁合并或跨字典重复录入**。
 
 > [!IMPORTANT]

@@ -158,21 +158,26 @@ if [ "$CHECK_STATUS" -eq 2 ] && [ "$(id -u)" -ne 0 ]; then
     fi
 fi
 
-# Parse brand title from arguments or prompt interactively
+# Parse brand title and optional context-monitor flags from arguments or prompt interactively
 HAS_BRAND_ARG=false
+HAS_CTX_ARG=false
 for arg in "$@"; do
     if [ "$arg" = "--brand-title" ] || [[ "$arg" == --brand-title=* ]]; then
         HAS_BRAND_ARG=true
-        break
+    elif [ "$arg" = "--context-monitor" ] || [[ "$arg" == --context-monitor=* ]] || [ "$arg" = "--with-context-monitor" ] || [ "$arg" = "--no-context-monitor" ]; then
+        HAS_CTX_ARG=true
     fi
 done
 
-BRAND_ARGS=()
-if [ "$HAS_BRAND_ARG" = false ]; then
+if [ "$HAS_BRAND_ARG" = false ] || [ "$HAS_CTX_ARG" = false ]; then
     echo ""
     echo "=========================================="
     echo "  Antigravity 中文汉化安装工具 ($PLATFORM_LABEL)"
     echo "=========================================="
+fi
+
+BRAND_ARGS=()
+if [ "$HAS_BRAND_ARG" = false ]; then
     echo ""
     echo "请选择左上角品牌显示方式："
     echo "  [1] 显示英文 Antigravity（默认推荐）"
@@ -188,9 +193,26 @@ if [ "$HAS_BRAND_ARG" = false ]; then
     esac
 fi
 
+CTX_ARGS=()
+if [ "$HAS_CTX_ARG" = false ]; then
+    echo ""
+    echo "是否额外注入「上下文窗口与速率监控」增强模块？"
+    echo "  [1] 不注入，仅安装纯汉化"
+    echo "  [2] 注入上下文窗口与速率监控模块（含生成速率胶囊与分类构成面板）"
+    echo ""
+    CTX_CHOICE=""
+    if [ -t 0 ]; then
+        read -rp "请输入选项 [1/2]（直接按 Enter 默认为 1）: " CTX_CHOICE
+    fi
+    case "$CTX_CHOICE" in
+        2) CTX_ARGS=(--context-monitor) ;;
+        *) CTX_ARGS=(--no-context-monitor) ;;
+    esac
+fi
+
 echo ""
 echo "[1/2] 正在注入汉化代码..."
-if ! node "$SCRIPT_DIR/localization_engine.js" "${BRAND_ARGS[@]}" "$@"; then
+if ! node "$SCRIPT_DIR/localization_engine.js" "${BRAND_ARGS[@]}" "${CTX_ARGS[@]}" "$@"; then
     echo ""
     echo "[错误] 注入失败，请检查上方错误信息。"
     if [ "$(id -u)" -ne 0 ]; then

@@ -44,6 +44,42 @@ function getOptionValue(name, defaultValue) {
 
 const BRAND_TITLE_MODE = BRAND_TITLE_ALIASES[String(getOptionValue('--brand-title', 'english')).toLowerCase()] || 'english';
 
+function parseContextMonitorOption() {
+    const args = process.argv.slice(2);
+    const enableValues = new Set(['on', 'true', '1', 'yes', 'enable', 'enabled']);
+    const disableValues = new Set(['off', 'false', '0', 'no', 'disable', 'disabled']);
+    let enabled = false;
+    for (let i = 0; i < args.length; i++) {
+        const arg = args[i];
+        if (arg === '--context-monitor' || arg === '--with-context-monitor') {
+            const next = args[i + 1];
+            if (next && !next.startsWith('-')) {
+                const lower = next.toLowerCase();
+                if (enableValues.has(lower)) {
+                    enabled = true;
+                    i++;
+                    continue;
+                }
+                if (disableValues.has(lower)) {
+                    enabled = false;
+                    i++;
+                    continue;
+                }
+            }
+            enabled = true;
+        } else if (arg === '--no-context-monitor') {
+            enabled = false;
+        } else if (arg.startsWith('--context-monitor=')) {
+            const val = arg.slice('--context-monitor='.length).toLowerCase();
+            if (enableValues.has(val)) enabled = true;
+            else if (disableValues.has(val)) enabled = false;
+        }
+    }
+    return enabled;
+}
+
+const ENABLE_CONTEXT_MONITOR = parseContextMonitorOption();
+
 const SIGNATURE_START = "'__ANTIGRAVITY_CHINESE_LOCALIZATION_START__';";
 const SIGNATURE_END = "'__ANTIGRAVITY_CHINESE_LOCALIZATION_END__';";
 const MENU_SIGNATURE_START = "'__ANTIGRAVITY_NATIVE_MENU_TRANSLATION_START__';";
@@ -998,7 +1034,7 @@ function generateJs() {
         return true;
     }
 
-    function isContentBodyContainer(node, ignoreListTag = false) {
+    function isContentBodyContainer(node, ignoreUiBlockTag = false) {
         if (!node) return false;
         let curr = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
         for (let depth = 0; curr && depth < 6; depth++) {
@@ -1015,7 +1051,7 @@ function generateJs() {
                 return true;
             }
             const tag = curr.tagName ? curr.tagName.toUpperCase() : '';
-            if (tag === 'P' || (!ignoreListTag && tag === 'LI') || tag === 'BLOCKQUOTE' || tag === 'PRE' || tag === 'CODE' || tag === 'ARTICLE') {
+            if ((!ignoreUiBlockTag && (tag === 'P' || tag === 'LI')) || tag === 'BLOCKQUOTE' || tag === 'PRE' || tag === 'CODE' || tag === 'ARTICLE') {
                 return true;
             }
             curr = curr.parentElement;
@@ -2253,9 +2289,11 @@ function generateJs() {
             display: "Google 云端硬盘",
             descriptions: [
                 "Browse, search, and manage Google Drive files and folders. Use when the user shares a drive.google.com URL, asks what is in a folder, wants a file found, downloaded, uploaded, updated in place, moved, copied, or renamed, wants a Google file exported to PDF, Markdown, or CSV, wants comments read or added, wants sharing and permissions checked or changed, or wants Drive activity watched. Don't use for editing the contents of a Doc, Sheet, or Slides deck.",
+                "Browse, search, and manage Google Drive files and folders. Use when the user shares a drive.google.com URL, asks what is in a folder, wants a file found, downloaded, uploaded, updated in place, moved, copied, or renamed, wants a Google file exported to PDF, Markdown, or CSV, wants comments read or added, or wants sharing and permissions checked or changed. Don't use for editing the contents of a Doc, Sheet, or Slides deck.",
                 "Search, upload, download, and share files.",
                 "Find and organize your Google Drive. Search across your files, tidy up folders, share them with the right people, and download or export them as PDF, CSV, or Markdown.",
                 "浏览、搜索并管理 Google 云端硬盘文件和文件夹. 当用户分享 drive.google.com 链接、询问文件夹中的内容、需要查找、下载、上传、就地更新、移动、复制或重命名文件、将 Google 文件导出为 PDF、Markdown 或 CSV、读取或添加评论、检查或更改共享权限，或监控云端硬盘动态时使用. 请勿用于编辑文档、表格或幻灯片的内容.",
+                "浏览、搜索并管理 Google 云端硬盘文件和文件夹. 当用户分享 drive.google.com 链接、询问文件夹中的内容、需要查找、下载、上传、就地更新、移动、复制或重命名文件、将 Google 文件导出为 PDF、Markdown 或 CSV、读取或添加评论，或检查或更改共享权限时使用. 请勿用于编辑文档、表格或幻灯片的内容.",
                 "浏览、搜索并管理 Google 云端硬盘文件和文件夹。当用户分享 drive.google.com 链接、询问文件夹中的内容、需要查找、下载、上传、就地更新、移动、复制或重命名文件、将 Google 文件导出为 PDF、Markdown 或 CSV、读取或添加评论、检查或更改共享权限，或监控云端硬盘动态时使用。请勿用于编辑文档、表格或幻灯片的内容",
                 "搜索、上传、下载和共享文件.",
                 "查找并整理您的 Google Drive。跨文件进行搜索、整理文件夹、与合适的人共享，并将其下载或导出为 PDF、CSV 或 Markdown",
@@ -3226,6 +3264,119 @@ function getModelUnavailableRetryTranslation(value) {
         if (lowerNorm.endsWith('left')) {
             match = normalized.match(/^(\\d+(?:\\.\\d+)?%)\\s+left$/i);
             if (match) return match[1] + " 剩余";
+        }
+
+        if (lowerNorm.endsWith(' used')) {
+            match = normalized.match(/^(\\d+(?:\\.\\d+)?)%\\s+used$/i);
+            if (match) return match[1] + "% 已使用";
+        }
+
+        if (lowerNorm.endsWith(' tokens') && lowerNorm.includes(' of ')) {
+            match = normalized.match(/^([0-9.,]+[KMB]?)\\s+of\\s+([0-9.,]+[KMB]?)\\s+tokens$/i);
+            if (match) return match[1] + " / " + match[2] + " tokens";
+        }
+
+        if (normalized === 'Free') {
+            const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+            if (el && el.closest?.('[data-testid="context-usage-panel"]')) {
+                return "空闲";
+            }
+        }
+
+        if (lowerNorm.includes('this computer') && normalized.includes('·')) {
+            match = normalized.match(/^(.+?)\\s*·\\s*This computer(?:\\s*·\\s*(Same conversation|New conversation))?$/i);
+            if (match) {
+                return match[1] + " · 此计算机" + (match[2] ? (" · " + (/^same/i.test(match[2]) ? "同一会话" : "新会话")) : "");
+            }
+        }
+
+        if (lowerNorm.startsWith('required to ')) {
+            match = normalized.match(/^Required\\s+to\\s+(create|save|continue):\\s*(.+)$/i);
+            if (match) {
+                const actionMap = { create: "创建", save: "保存", "continue": "继续" };
+                const itemMap = {
+                    title: "标题",
+                    "unique title": "唯一标题",
+                    name: "名称",
+                    "unique name": "唯一名称",
+                    instructions: "指令",
+                    "available run location": "可用运行位置",
+                    project: "项目",
+                    "account connection": "账号连接",
+                    trigger: "触发器",
+                    schedule: "计划",
+                    command: "命令"
+                };
+                const actionZh = actionMap[match[1].toLowerCase()] || match[1];
+                const mapped = match[2].split(',').map(part => {
+                    const key = part.trim().toLowerCase();
+                    return itemMap[key] || part.trim();
+                });
+                return actionZh + "必填项: " + mapped.join("、");
+            }
+        }
+
+        if (lowerNorm.startsWith('connect your account to browse ')) {
+            match = normalized.match(/^Connect\\s+your\\s+account\\s+to\\s+browse\\s+(.+?)(\\.?)$/i);
+            if (match) return "连接您的账号以浏览 " + match[1] + (match[2] || "");
+        }
+
+        if (lowerNorm.startsWith('replace environment variable:') || lowerNorm.startsWith('replace secret:') || lowerNorm.startsWith('add environment variable:') || lowerNorm.startsWith('add network secret:')) {
+            match = normalized.match(/^Replace environment variable:\\s*(.+)$/i);
+            if (match) return "替换环境变量: " + match[1];
+            match = normalized.match(/^Replace secret:\\s*(.+)$/i);
+            if (match) return "替换密钥: " + match[1];
+            match = normalized.match(/^Add environment variable:\\s*(.+)$/i);
+            if (match) return "添加环境变量: " + match[1];
+            match = normalized.match(/^Add network secret:\\s*(.+)$/i);
+            if (match) return "添加网络密钥: " + match[1];
+        }
+
+        if (lowerNorm.startsWith('environment variable "') && lowerNorm.includes('is reserved by the system')) {
+            match = normalized.match(/^Environment variable "(.+?)" is reserved by the system and cannot be used\\. Choose a different (key|name)\\.$/i);
+            if (match) {
+                return '环境变量 "' + match[1] + '" 为系统保留名称，无法使用. 请更换其他' + (/^key$/i.test(match[2]) ? '键名' : '名称') + '.';
+            }
+        }
+
+        if (lowerNorm.endsWith(' day') || lowerNorm.endsWith(' days')) {
+            match = normalized.match(/^(\\d+)\\s+days?$/i);
+            if (match && (!node || !isContentBodyContainer(node))) {
+                return match[1] + " 天";
+            }
+        }
+
+        if (lowerNorm === 'are you sure you want to delete' || lowerNorm.includes('cannot be recovered')) {
+            const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+            if (el && el.closest?.('[data-testid="delete-credential-modal"]')) {
+                if (lowerNorm === 'are you sure you want to delete') {
+                    return "您确定要删除 ";
+                }
+                match = normalized.match(/^(\\?\\s*)?Deleted\\s+(environment variables|secrets)\\s+cannot\\s+be\\s+recovered\\.$/i);
+                if (match) {
+                    const target = /^environment/i.test(match[2]) ? "环境变量" : "密钥";
+                    return (match[1] ? " 吗? " : "") + "已删除的" + target + "无法恢复.";
+                }
+            }
+        }
+
+        if (lowerNorm.endsWith('· trial') && !lowerNorm.startsWith('your plan:') && !normalized.startsWith('您的计划:')) {
+            match = normalized.match(/^(.+?)\\s*·\\s*Trial$/i);
+            if (match) return match[1] + " · 试用版";
+        }
+
+        if (lowerNorm.startsWith('your plan:') || normalized.startsWith('您的计划:')) {
+            match = normalized.match(/^(?:Your plan|您的计划):\\s*(.+)$/i);
+            if (match) {
+                return "您的计划: " + match[1].replace(/\\s*·\\s*Trial$/i, " · 试用版");
+            }
+        }
+
+        if (lowerNorm === 'to use gemini models at api pricing for chats on this computer.') {
+            const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+            if (el && el.closest?.('[data-testid="api-keys-section"]')) {
+                return "以按 API 价格在此计算机上的聊天中使用 Gemini 模型.";
+            }
         }
 
         if (lowerNorm.includes('always allow') || lowerNorm.includes('save rule') || normalized.includes('始终允许') || normalized.includes('保存规则')) {
@@ -7554,7 +7705,18 @@ function getModelUnavailableRetryTranslation(value) {
         "Move Conversation Up": "向上移动会话",
         "Move Conversation Down": "向下移动会话",
         "Background Commands": "后台命令",
-        "Background Tasks": "后台任务"
+        "Background Tasks": "后台任务",
+        "Sort By": "排序方式",
+        "Last Updated": "最近更新",
+        "Last Prompt": "上次提示词",
+        "Manual Order": "手动排序",
+        "Custom Order": "自定义顺序",
+        "Pin Entire Project": "置顶整个项目",
+        "Pin Entire Workspace": "置顶整个工作区",
+        "Unpin Project": "取消置顶项目",
+        "Unpin Workspace": "取消置顶工作区",
+        "Pin Project": "置顶项目",
+        "Pin Workspace": "置顶工作区"
     };
 
     function translateContextMenuLabel(label, id) {
@@ -8882,7 +9044,18 @@ ${translationJs}
         "Move Conversation Up": "向上移动会话",
         "Move Conversation Down": "向下移动会话",
         "Background Commands": "后台命令",
-        "Background Tasks": "后台任务"
+        "Background Tasks": "后台任务",
+        "Sort By": "排序方式",
+        "Last Updated": "最近更新",
+        "Last Prompt": "上次提示词",
+        "Manual Order": "手动排序",
+        "Custom Order": "自定义顺序",
+        "Pin Entire Project": "置顶整个项目",
+        "Pin Entire Workspace": "置顶整个工作区",
+        "Unpin Project": "取消置顶项目",
+        "Unpin Workspace": "取消置顶工作区",
+        "Pin Project": "置顶项目",
+        "Pin Workspace": "置顶工作区"
     };
     function translateIpcContextMenuItems(menuItems) {
         if (!Array.isArray(menuItems)) return menuItems;
@@ -8913,25 +9086,33 @@ ${translationJs}
         }
     }
 
-    // 9.5 上下文监控模块注入
+    // 9.5 上下文监控模块注入（默认关闭，需显式开启 --context-monitor）
+    if (typeof filePatches["dist/main.js"] === "string") {
+        filePatches["dist/main.js"] = removeMarkedBlocks(filePatches["dist/main.js"], "'__AG_CTX_MONITOR_START__';", "'__AG_CTX_MONITOR_END__';");
+    }
+    if (typeof filePatches["dist/preload.js"] === "string") {
+        filePatches["dist/preload.js"] = removeMarkedBlocks(filePatches["dist/preload.js"], "'__AG_CTX_BRIDGE_START__';", "'__AG_CTX_BRIDGE_END__';");
+    }
     const contextMonitorPath = path.join(__dirname, "context_monitor.js");
-    if (fs.existsSync(contextMonitorPath)) {
+    if (!ENABLE_CONTEXT_MONITOR) {
+        console.log(`[跳过] 未启用上下文窗口与速率监控模块（默认跳过，如需启用请在安装时选择开启或传入 --context-monitor）。`);
+    } else if (fs.existsSync(contextMonitorPath)) {
         try {
             const contextMonitorSrc = fs.readFileSync(contextMonitorPath, "utf-8");
             new vm.Script(contextMonitorSrc);
             filePatches["dist/contextMonitor.js"] = contextMonitorSrc;
             if (typeof filePatches["dist/main.js"] === "string") {
-                const mainBase = removeMarkedBlocks(filePatches["dist/main.js"], "'__AG_CTX_MONITOR_START__';", "'__AG_CTX_MONITOR_END__';");
-                filePatches["dist/main.js"] = mainBase + "\n'__AG_CTX_MONITOR_START__';\ntry{require('./contextMonitor.js');}catch(_e){}\n'__AG_CTX_MONITOR_END__';\n";
+                filePatches["dist/main.js"] = filePatches["dist/main.js"] + "\n'__AG_CTX_MONITOR_START__';\ntry{require('./contextMonitor.js');}catch(_e){}\n'__AG_CTX_MONITOR_END__';\n";
             }
             if (typeof filePatches["dist/preload.js"] === "string") {
-                const preloadBase = removeMarkedBlocks(filePatches["dist/preload.js"], "'__AG_CTX_BRIDGE_START__';", "'__AG_CTX_BRIDGE_END__';");
-                filePatches["dist/preload.js"] = preloadBase + "\n'__AG_CTX_BRIDGE_START__';\ntry{electron_1.contextBridge.exposeInMainWorld('__agCtxBridge',{getMetrics:(id,force,details)=>electron_1.ipcRenderer.invoke('ag-ctx:metrics',id,Boolean(force),Boolean(details))});}catch(_e){}\n'__AG_CTX_BRIDGE_END__';\n";
+                filePatches["dist/preload.js"] = filePatches["dist/preload.js"] + "\n'__AG_CTX_BRIDGE_START__';\ntry{electron_1.contextBridge.exposeInMainWorld('__agCtxBridge',{getMetrics:(id,force,details)=>electron_1.ipcRenderer.invoke('ag-ctx:metrics',id,Boolean(force),Boolean(details))});}catch(_e){}\n'__AG_CTX_BRIDGE_END__';\n";
             }
             console.log(`[修改] 上下文监控模块注入成功！`);
         } catch (ctxErr) {
             console.warn(`[警告] 上下文监控模块校验失败，已跳过挂载: ${ctxErr.message}`);
         }
+    } else {
+        console.warn(`[警告] 未找到 context_monitor.js，已跳过上下文监控模块挂载。`);
     }
 
     // 10. 打包并写入 app.asar
@@ -9068,6 +9249,13 @@ function main() {
             noKill = true;
         } else if (args[i] === '--brand-title') {
             i++;
+        } else if (args[i] === '--context-monitor' || args[i] === '--with-context-monitor') {
+            const next = args[i + 1];
+            if (next && /^(?:on|true|1|yes|enable|enabled|off|false|0|no|disable|disabled)$/i.test(next)) {
+                i++;
+            }
+        } else if (args[i] === '--no-context-monitor' || args[i].startsWith('--context-monitor=')) {
+            // handled at startup
         } else if (args[i] === '--check-write') {
             checkWriteOnly = true;
         }

@@ -880,7 +880,6 @@ function fetchMcpCatalogViaEphemeralLs(lsBinPath, osName) {
     const csrfToken = crypto.randomUUID();
     const args = [
       '--standalone',
-      '--headless',
       '--disable_telemetry',
       '--exit_on_stdin_close',
       '--gemini_dir', tmpDir,

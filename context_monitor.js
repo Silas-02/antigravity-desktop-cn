@@ -850,11 +850,25 @@
         if (!chatModel || typeof chatModel !== 'object') return null;
         const startMeta = chatModel.chatStartMetadata;
         const ctxMeta = startMeta && startMeta.contextWindowMetadata;
-        if (!ctxMeta || typeof ctxMeta !== 'object') return null;
-        const usedTokens = parseNonNegInt(ctxMeta.estimatedTokensUsed);
-        if (usedTokens === null) return null;
-        const rawMax = parseNonNegInt(ctxMeta.maxContextTokens);
+        const rawMax = ctxMeta && typeof ctxMeta === 'object' ? parseNonNegInt(ctxMeta.maxContextTokens) : null;
         const maxTokens = rawMax !== null && rawMax > 0 ? rawMax : null;
+        const estimatedUsed = ctxMeta && typeof ctxMeta === 'object' ? parseNonNegInt(ctxMeta.estimatedTokensUsed) : null;
+
+        const cacheSlot = readCacheSlot(chatModel.usage);
+        let actualUsed = null;
+        if (cacheSlot && cacheSlot.total > 0) {
+            const usage = chatModel.usage;
+            const totalOut = parseNonNegInt(usage.outputTokens);
+            const visibleOut = parseNonNegInt(usage.responseOutputTokens);
+            const thinkOut = parseNonNegInt(usage.thinkingOutputTokens);
+            const replyTokens = visibleOut !== null
+                ? visibleOut
+                : (totalOut !== null && thinkOut !== null ? Math.max(0, totalOut - thinkOut) : (totalOut ?? 0));
+            actualUsed = cacheSlot.total + replyTokens;
+        }
+
+        const usedTokens = actualUsed !== null ? actualUsed : estimatedUsed;
+        if (usedTokens === null) return null;
         return { usedTokens, maxTokens };
     }
 
@@ -1015,7 +1029,20 @@
                 if (g.tokens > 0) categories.push(g);
             }
             const totalPlaced = categories.reduce((s, c) => s + c.tokens, 0);
-            if (context.usedTokens - totalPlaced > 64) {
+            categories.sort((a, b) => a.order - b.order);
+            if (totalPlaced > context.usedTokens && context.usedTokens > 0 && categories.length > 0) {
+                const scale = context.usedTokens / totalPlaced;
+                let allocated = 0;
+                for (let i = 0; i < categories.length - 1; i++) {
+                    const scaled = Math.min(context.usedTokens - allocated, Math.round(categories[i].tokens * scale));
+                    categories[i].tokens = scaled;
+                    allocated += scaled;
+                }
+                categories[categories.length - 1].tokens = Math.max(0, context.usedTokens - allocated);
+                for (let i = categories.length - 1; i >= 0; i--) {
+                    if (categories[i].tokens <= 0) categories.splice(i, 1);
+                }
+            } else if (context.usedTokens - totalPlaced > 64) {
                 categories.push({
                     key: 'residual',
                     label: '其余会话上下文',
@@ -1024,8 +1051,8 @@
                     tokens: context.usedTokens - totalPlaced,
                     isFree: false,
                 });
+                categories.sort((a, b) => a.order - b.order);
             }
-            categories.sort((a, b) => a.order - b.order);
         } else if (context.usedTokens > 0) {
             categories.push({
                 key: 'messages_and_system',

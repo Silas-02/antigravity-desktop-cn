@@ -51,8 +51,18 @@ set "BRAND_ARG=--brand-title english"
 if "%CHOICE_VAL%"=="2" set "BRAND_ARG=--brand-title hidden"
 
 echo.
+echo 是否额外注入「上下文窗口与速率监控」增强模块？
+echo   [1] 不注入，仅安装纯汉化
+echo   [2] 注入上下文窗口与速率监控模块（含生成速率胶囊与分类构成面板）
+echo.
+set "CTX_CHOICE=1"
+set /p "CTX_CHOICE=请输入选项 [1/2]（直接按 Enter 默认为 1）: "
+set "CTX_ARG=--no-context-monitor"
+if "%CTX_CHOICE%"=="2" set "CTX_ARG=--context-monitor"
+
+echo.
 echo [1/2] 正在注入汉化代码...
-"%NODE_CMD%" "%~dp0localization_engine.js" %BRAND_ARG% %*
+"%NODE_CMD%" "%~dp0localization_engine.js" %BRAND_ARG% %CTX_ARG% %*
 
 if %errorlevel% neq 0 goto FAIL
 
