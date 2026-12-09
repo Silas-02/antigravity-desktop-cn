@@ -2388,6 +2388,16 @@ function generateJs() {
                 "通过 HTTP+JSON 以编程方式管理本地 Antigravity 会话: 创建新会话(可选附带初始提示词)、列出会话、读取会话元数据与运行状态、重命名、归档、置顶、星标、打标签或分组会话，以及删除会话. 当用户要求列出、重命名、置顶、星标、归档、删除或启动会话(包括当前会话)，或当脚本、插件或自动化需要在子智能体工具调用之外管理会话时使用.",
                 "通过 HTTP+JSON 以编程方式管理本地 Antigravity 会话"
             ]
+        },
+        {
+            source: 'document_deliverables',
+            display: "文档交付物",
+            descriptions: [
+                "Produces and verifies spreadsheets (.xlsx), documents (.docx), slide decks (.pptx), and PDFs (.pdf). Use when creating, editing, or filling .xlsx, .docx, .pptx, or .pdf files. Don't use for plain Markdown, source code, JSON/CSV/YAML data files, or interactive HTML widgets.",
+                "Produces and verifies spreadsheets (.xlsx), documents (.docx), slide decks (.pptx), and PDFs (.pdf).",
+                "生成并验证电子表格(.xlsx)、文档(.docx)、演示文稿(.pptx)及 PDF(.pdf). 在创建、编辑或填充 .xlsx、.docx、.pptx 或 .pdf 文件时使用. 请勿用于纯 Markdown、源代码、JSON/CSV/YAML 数据文件或交互式 HTML 小组件.",
+                "生成并验证电子表格(.xlsx)、文档(.docx)、演示文稿(.pptx)及 PDF(.pdf)."
+            ]
         }
     ];
 
@@ -7716,7 +7726,15 @@ function getModelUnavailableRetryTranslation(value) {
         "Unpin Project": "取消置顶项目",
         "Unpin Workspace": "取消置顶工作区",
         "Pin Project": "置顶项目",
-        "Pin Workspace": "置顶工作区"
+        "Pin Workspace": "置顶工作区",
+        "Pin This Conversation": "置顶此会话",
+        "Unpin This Conversation": "取消置顶此会话",
+        "Fork Conversation": "Fork 会话",
+        "Fork in Current Folder": "在当前文件夹中 Fork",
+        "Fork in New Git Worktree": "在新的 Git 工作树中 Fork",
+        "Move to Project": "移动到项目",
+        "New Project...": "新建项目...",
+        "Remove from Project": "从项目中移除"
     };
 
     function translateContextMenuLabel(label, id) {
@@ -9055,7 +9073,15 @@ ${translationJs}
         "Unpin Project": "取消置顶项目",
         "Unpin Workspace": "取消置顶工作区",
         "Pin Project": "置顶项目",
-        "Pin Workspace": "置顶工作区"
+        "Pin Workspace": "置顶工作区",
+        "Pin This Conversation": "置顶此会话",
+        "Unpin This Conversation": "取消置顶此会话",
+        "Fork Conversation": "Fork 会话",
+        "Fork in Current Folder": "在当前文件夹中 Fork",
+        "Fork in New Git Worktree": "在新的 Git 工作树中 Fork",
+        "Move to Project": "移动到项目",
+        "New Project...": "新建项目...",
+        "Remove from Project": "从项目中移除"
     };
     function translateIpcContextMenuItems(menuItems) {
         if (!Array.isArray(menuItems)) return menuItems;
