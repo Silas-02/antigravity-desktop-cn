@@ -4,7 +4,7 @@
 
 ## 1. 当前目标与权威基准
 
-- **当前版本**：当前汉化发布版本为 **v2.39.0**，匹配官方 **Antigravity v2.39.0** 客户端。当前版本独立词典固定为 `dicts/release.json`（文件名不随版本变化，版本号仅在本文件与 `README.md` 中维护）；请始终保持版本号、发布日期与 `README.md` 一致。
+- **当前版本**：当前汉化发布版本为 **v2.40.0**，匹配官方 **Antigravity v2.40.0** 客户端。当前版本独立词典固定为 `dicts/release.json`（文件名不随版本变化，版本号仅在本文件与 `README.md` 中维护）；三端安装/还原脚本运行时会自动从 `README.md` 顶部的 `Version-vX.Y.Z` 徽章动态读取当前版本号，升级时请保持该徽章格式与发布日期一致，勿在脚本中硬编码版本号。
 - **权威依据**：以仓库实际文件与可执行行为为准。进行版本升级时，直接在 `dicts/release.json` 上审慎增删迁移词条，严禁按版本号新建或重命名字典文件；该文件名须在字母序上排在其他分包字典之后（引擎按文件名排序加载，后加载者覆盖同名键）。保持面向用户的安装、还原、支持平台与路径说明与引擎逻辑严格一致。
 
 ## 2. 词典归属与语义规则
@@ -41,7 +41,7 @@
 - **DOM 保护与会话/思考流/路径隔离边界**：严格守护 `data-testid="user-input-step"`、`data-ag-localization-skip`、模型思考正文（`markThoughtContentSibling` 标记区）、会话活动状态折叠块（`isCollapsibleActivityHeader` 命中后须返回 `'skip_children'` 阻断子树递归）、工作区文件树（`role="tree"` / `treeitem`）、辅助面板路径面包屑（`File path breadcrumbs`）、动态文件/目录标签页、变更文件列表路径、终端、Monaco 编辑器、图标字体节点（`.google-symbols` / `.codicon` 等）及黑名单标签，严禁使用大范围 `innerHTML` 粗暴替换，严禁向 SVG/图标节点写入翻译标记。
 - **零阻塞遍历与性能底线**：严禁在高频遍历函数中对未受限的祖先或容器直接调用 `element.textContent`，必须使用 `getBoundedTextContent`（限制子节点数与字符上限）；保持 `WeakMap` 正向/负向祖先缓存以及对 `.monaco-editor`、`.view-lines` 等大型代码预览容器的整树剪枝（零子树递归）。
 - **模板字符串转义陷阱**：`generateJs()` 通过巨型模板字面量生成注入脚本：
-  - 包含撇号（`'`）的字符串**严禁**放在单引号字面量中，必须使用双引号 `"` 包裹或 `JSON.stringify()` 生成，防止语法穿透；
+  - 包含撇号（`'`）的字符串**严禁**放在单引号字面量中，包含双引号（`"`）的字符串**严禁**在双引号字面量中仅写单层 `\"`（外层模板字面量会吞掉反斜杠），须改用异种引号包裹、`\\\"` 或 `JSON.stringify()` 生成，防止语法穿透；
   - 正则字符类转义（如 `\\s`、`\\d`、`\\w`、`[\\\\/]`）**必须严格使用双反斜杠 `\\\\`**，防止降级失效。
 
 ## 5. 开发实施工作流与分级自检
@@ -57,7 +57,7 @@
 ## 6. 安装与 Git 平台底线
 
 - **严禁直接执行安装脚本**：严禁在开发期间直接执行 `node localization_engine.js`、`install.sh`、`uninstall.sh`、批处理或命令脚本，严禁删除备份或用户数据。所有安装部署统一指引用户手动运行官方入口脚本。
-- **Git 规范与文件属性保护**：仅在用户明确指示时执行版本升级、打标签或提交推送。跨平台脚本（`install.sh`、`*.command`）在 Git 中固化了 `100755` 权限位，Windows 下维护时保持 `core.filemode = false`，禁止提交虚假权限变动；`.bat` 脚本必须严格保持 GBK/CP936 编码与 CRLF 换行符。
+- **Git 规范与文件属性保护**：仅在用户明确指示时执行版本升级、打标签或提交推送。跨平台脚本（`install.sh`、`uninstall.sh`、`macOS-*.command`）在 Git 中固化了 `100755` 权限位，Windows 下维护时保持 `core.filemode = false`，禁止提交虚假权限变动；Windows 批处理脚本（`Windows-*.bat`）必须严格保持 GBK/CP936 编码与 CRLF 换行符。
 
 ## 7. 插件市场与 MCP 商店汉化及专项技能索引
 
@@ -66,6 +66,6 @@
 
 ## 8. 上下文窗口与速率监控模块（context_monitor.js）
 
-- **挂载与隔离边界**：`context_monitor.js` 为**可选增强模块**（默认不注入），仅在 `localization_engine.js`（第 9.5 步）显式传入 `--context-monitor` 或通过 `install.sh` / `双击安装中文汉化.bat` 交互选择开启时才打包为 `dist/contextMonitor.js` 并通过 `ag-ctx:metrics` IPC 桥接；维护或升级引擎时须保留该可选挂载点及未启用时的清理逻辑。监控 UI 直接使用简体中文并挂载于带 `data-ag-localization-skip` 标记的 Shadow DOM 中，严禁将其界面文案录入 `dicts/*.json`。
+- **挂载与隔离边界**：`context_monitor.js` 为**可选增强模块**（默认不注入），仅在 `localization_engine.js`（第 9.5 步）显式传入 `--context-monitor` 或通过 `install.sh` / `Windows-安装简体中文.bat` 交互选择开启时才打包为 `dist/contextMonitor.js` 并通过 `ag-ctx:metrics` IPC 桥接；维护或升级引擎时须保留该可选挂载点及未启用时的清理逻辑。监控 UI 直接使用简体中文并挂载于带 `data-ag-localization-skip` 标记的 Shadow DOM 中，严禁将其界面文案录入 `dicts/*.json`。
 - **只读采集与动态模型映射**：指标采集必须经主进程内置 `./languageServer` 通道并保持流式白名单裁剪（不驻留对话/文件正文），严禁扫描或读取 `language_server` 二进制；模型显示名优先通过 `GetUserStatus` 动态获取客户端配置并辅以通用清洗，禁止硬编码特定内部占位符或第三方模型代号对照表。
 - **跨平台与自检要求**：路径分类正则与主进程探测逻辑须同时兼容 Windows、macOS 与 Linux，严禁写入硬编码系统路径或调用平台专属进程探测命令；修改 `context_monitor.js` 后须执行 `node -c context_monitor.js` 与 `node scripts/ag_audit.js check` 校验。

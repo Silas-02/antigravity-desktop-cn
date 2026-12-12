@@ -36,10 +36,10 @@ export PATH
 
 if ! command -v node >/dev/null 2>&1; then
     echo ""
-    echo "[错误] 未检测到 Node.js 环境！"
-    echo "Antigravity 汉化工具需要 Node.js 支持（建议 v16 或更高版本）。"
-    echo "请访问 https://nodejs.org/ 下载安装，或使用 Homebrew 安装："
-    echo "  brew install node"
+    echo "✖ 未检测到 Node.js 运行环境"
+    echo "  Antigravity Desktop 简体中文汉化需要基础 Node.js 支持（建议 LTS 版本）。"
+    echo "  请访问 https://nodejs.org/ 下载安装，或通过 Homebrew 安装："
+    echo "    brew install node"
     echo ""
     if [ -t 0 ]; then
         read -rp "按 Enter 键退出..." _
@@ -49,5 +49,5 @@ if ! command -v node >/dev/null 2>&1; then
     exit 1
 fi
 
-exec /usr/bin/env bash "$SCRIPT_DIR/uninstall.sh" "$@"
+exec /usr/bin/env bash "$SCRIPT_DIR/install.sh" "$@"
 

@@ -20,29 +20,6 @@ if (process.platform === 'win32') {
 }
 
 const DICTS_FOLDER = 'dicts';
-const BRAND_TITLE_ALIASES = {
-    english: 'english',
-    en: 'english',
-    default: 'english',
-    hidden: 'hidden',
-    hide: 'hidden',
-    none: 'hidden'
-};
-
-function getOptionValue(name, defaultValue) {
-    const args = process.argv.slice(2);
-    for (let i = 0; i < args.length; i++) {
-        if (args[i] === name) {
-            return args[i + 1] || defaultValue;
-        }
-        if (args[i].startsWith(name + '=')) {
-            return args[i].slice(name.length + 1);
-        }
-    }
-    return defaultValue;
-}
-
-const BRAND_TITLE_MODE = BRAND_TITLE_ALIASES[String(getOptionValue('--brand-title', 'english')).toLowerCase()] || 'english';
 
 function parseContextMonitorOption() {
     const args = process.argv.slice(2);
@@ -128,11 +105,7 @@ function loadDictionary() {
             }
         }
     }
-    if (BRAND_TITLE_MODE === 'hidden') {
-        totalMap[normalizeText('Antigravity')] = '';
-    } else {
-        delete totalMap[normalizeText('Antigravity')];
-    }
+    delete totalMap[normalizeText('Antigravity')];
     return totalMap;
 }
 
@@ -2185,6 +2158,11 @@ function generateJs() {
             source: 'automation',
             display: "定时自动化",
             descriptions: [
+                'Interactive guide to design, create, verify, and troubleshoot scheduled background automations. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. "summarize my emails every morning", "every Monday send me a to-do list") or diagnose why an existing scheduled automation missed or failed to deliver. Also triggered by the /automation slash command.',
+                'Interactive guide to design, create, verify, and troubleshoot scheduled background automations.',
+                'Interactive guide to design, create, verify, and troubleshoot scheduled background automations',
+                '用于设计、创建、验证和排查定时后台自动化的交互式指南. 当用户希望创建自动化或周期性计划任务(例如"每天早上汇总我的邮件"、"每周一向我发送待办清单")，或诊断现有定时自动化任务为何漏执行或发送失败时使用此技能. 亦可通过 /automation 斜杠命令触发.',
+                "用于设计、创建、验证和排查定时后台自动化的交互式指南",
                 'Interactive guide to design and create a scheduled background automation. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. "summarize my emails every morning", "every Monday send me a to-do list"). Also triggered by the /automation slash command.',
                 'Interactive guide to design and create a scheduled background automation.',
                 'Interactive guide to design and create a scheduled background automation',
@@ -7696,6 +7674,8 @@ function getModelUnavailableRetryTranslation(value) {
         "Close Tabs to the Right": "关闭右侧标签页",
         "Pin Tab": "置顶标签页",
         "Unpin Tab": "取消置顶标签页",
+        "Mute Tab": "静音标签页",
+        "Unmute Tab": "取消静音标签页",
         "Keep Open": "保持打开",
         "Back": "后退",
         "Forward": "前进",
@@ -9043,6 +9023,8 @@ ${translationJs}
         "Close Tabs to the Right": "关闭右侧标签页",
         "Pin Tab": "置顶标签页",
         "Unpin Tab": "取消置顶标签页",
+        "Mute Tab": "静音标签页",
+        "Unmute Tab": "取消静音标签页",
         "Keep Open": "保持打开",
         "Back": "后退",
         "Forward": "前进",
@@ -9246,8 +9228,8 @@ function main() {
         const shellScripts = [
             'install.sh',
             'uninstall.sh',
-            '双击安装中文汉化.command',
-            '双击卸载还原官方英文.command'
+            'macOS-安装简体中文.command',
+            'macOS-还原官方英文.command'
         ];
         for (const script of shellScripts) {
             const scriptPath = path.join(__dirname, script);
@@ -9273,8 +9255,6 @@ function main() {
             i++;
         } else if (args[i] === '--no-kill') {
             noKill = true;
-        } else if (args[i] === '--brand-title') {
-            i++;
         } else if (args[i] === '--context-monitor' || args[i] === '--with-context-monitor') {
             const next = args[i + 1];
             if (next && /^(?:on|true|1|yes|enable|enabled|off|false|0|no|disable|disabled)$/i.test(next)) {
@@ -9372,10 +9352,10 @@ function main() {
 
     let success = false;
     if (huifu) {
-        console.log("====== 正在卸载中文汉化，恢复官方原版 ======");
+        console.log("\n── 正在还原 Antigravity Desktop 官方原版 ──");
         success = restoreLocalization(resourcesDir);
     } else {
-        console.log("====== 正在安装 Antigravity 中文汉化 ======");
+        console.log("\n── 正在部署 Antigravity Desktop 简体中文汉化 ──");
         success = installLocalization(resourcesDir);
     }
 

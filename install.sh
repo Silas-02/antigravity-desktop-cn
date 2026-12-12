@@ -14,6 +14,77 @@ else
     PLATFORM_LABEL="Linux"
 fi
 
+# Read current release version dynamically from README.md (single source of truth)
+PKG_VERSION="$(grep -oE 'Version-v[0-9]+\.[0-9]+\.[0-9]+' "$SCRIPT_DIR/README.md" 2>/dev/null | head -n 1 | sed 's/^Version-//' || true)"
+
+# ANSI color & visual helpers (auto-disabled when not a TTY or NO_COLOR is set)
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    C_RESET='\033[0m'
+    C_BOLD='\033[1m'
+    C_DIM='\033[2m'
+    C_CYAN='\033[36m'
+    C_BLUE='\033[34m'
+    C_GREEN='\033[32m'
+    C_YELLOW='\033[33m'
+    C_RED='\033[31m'
+else
+    C_RESET=''
+    C_BOLD=''
+    C_DIM=''
+    C_CYAN=''
+    C_BLUE=''
+    C_GREEN=''
+    C_YELLOW=''
+    C_RED=''
+fi
+
+print_banner() {
+    local ver_text="${PKG_VERSION:-latest}"
+    local ver_pad=$((20 - ${#ver_text}))
+    [ "$ver_pad" -lt 1 ] && ver_pad=1
+    local spaces
+    spaces="$(printf '%*s' "$ver_pad" '')"
+    echo ""
+    printf "${C_CYAN}╭────────────────────────────────────────────────────────╮${C_RESET}\n"
+    printf "${C_CYAN}│${C_RESET}  ${C_BOLD}Antigravity Desktop 简体中文汉化${C_RESET}%s${C_CYAN}${C_BOLD}%s${C_RESET}  ${C_CYAN}│${C_RESET}\n" "$spaces" "$ver_text"
+    printf "${C_CYAN}│${C_RESET}  ${C_DIM}安装向导 · %-5s · 原生离线注入 · 支持无损还原${C_RESET}        ${C_CYAN}│${C_RESET}\n" "$PLATFORM_LABEL"
+    printf "${C_CYAN}╰────────────────────────────────────────────────────────╯${C_RESET}\n"
+}
+
+print_mode_selector() {
+    echo ""
+    printf "  ${C_CYAN}┌─${C_RESET} ${C_BOLD}安装模式${C_RESET} ${C_DIM}────────────────────────────────────────────${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}  ${C_CYAN}${C_BOLD}[1]${C_RESET} ${C_BOLD}◆ 仅安装简体中文汉化${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}        ${C_DIM}纯界面本地化，轻量零侵入${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}  ${C_BLUE}${C_BOLD}[2]${C_RESET} ${C_BOLD}◈ 简体中文汉化 + 上下文窗口与速率监控${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}        ${C_DIM}附带工具栏生成速率胶囊、缓存命中与分类构成面板${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}\n"
+    printf "  ${C_CYAN}└───────────────────────────────────────────────────────${C_RESET}\n"
+}
+
+print_step_start() {
+    echo ""
+    printf "  ${C_CYAN}●${C_RESET} ${C_BOLD}%s${C_RESET}\n" "$1"
+    printf "  ${C_DIM}│ %s${C_RESET}\n" "$2"
+    echo ""
+}
+
+print_step_done() {
+    echo ""
+    printf "  ${C_GREEN}✔${C_RESET} ${C_BOLD}%s${C_RESET}\n" "$1"
+    printf "  ${C_GREEN}╰─${C_RESET} ${C_DIM}%s${C_RESET}\n" "$2"
+}
+
+print_warn() {
+    printf "  ${C_YELLOW}⚠${C_RESET} %s\n" "$1"
+}
+
+print_err() {
+    printf "  ${C_RED}✖ %s${C_RESET}\n" "$1"
+}
+
 wait_on_error() {
     echo ""
     if [ -t 0 ]; then
@@ -123,14 +194,13 @@ fi
 
 if ! command -v node >/dev/null 2>&1; then
     echo ""
-    echo "[错误] 未检测到 Node.js 环境！"
-    echo "Antigravity 汉化工具需要 Node.js 支持（建议 v16 或更高版本）。"
-    echo "请访问 https://nodejs.org/ 下载安装最新 LTS 版本。"
+    print_err "未检测到 Node.js 运行环境"
+    echo "  Antigravity Desktop 简体中文汉化需要基础 Node.js 支持（建议 LTS 版本）。"
+    echo "  请前往 https://nodejs.org/ 下载安装最新 LTS 版本。"
     if [ "$OS_NAME" = "Darwin" ]; then
-        echo "提示：macOS 用户亦可使用 Homebrew 安装："
-        echo "  brew install node"
+        printf "  ${C_DIM}macOS 亦可使用 Homebrew 安装：brew install node${C_RESET}\n"
     else
-        echo "提示：Linux 用户亦可使用包管理器安装（例如 sudo apt install nodejs）。"
+        printf "  ${C_DIM}Linux 亦可使用包管理器安装（例如：sudo apt install nodejs）${C_RESET}\n"
     fi
     wait_on_error
     exit 1
@@ -144,65 +214,37 @@ set -e
 
 if [ "$CHECK_STATUS" -eq 2 ] && [ "$(id -u)" -ne 0 ]; then
     if command -v sudo >/dev/null 2>&1; then
-        echo "[提示] 检测到 Antigravity 安装在系统目录，需要管理员权限，正在请求提权..."
+        print_warn "检测到 Antigravity 安装在系统目录，正在请求管理员权限..."
         if [ -x "$SCRIPT_DIR/install.sh" ]; then
             exec sudo env "PATH=$PATH" "$SCRIPT_DIR/install.sh" "$@"
         else
             exec sudo env "PATH=$PATH" bash "$SCRIPT_DIR/install.sh" "$@"
         fi
     else
-        echo "[权限不足] 目标安装目录位于系统目录，需要管理员权限，且当前环境未找到 sudo 命令。"
-        echo "请切换为 root 用户后重新运行此脚本。"
+        print_err "目标目录位于系统路径，需要管理员权限，且当前环境未找到 sudo 命令。"
+        echo "  请切换为 root 用户后重新运行此脚本。"
         wait_on_error
         exit 1
     fi
 fi
 
-# Parse brand title and optional context-monitor flags from arguments or prompt interactively
-HAS_BRAND_ARG=false
+# Parse optional context-monitor flags from arguments or prompt interactively
 HAS_CTX_ARG=false
 for arg in "$@"; do
-    if [ "$arg" = "--brand-title" ] || [[ "$arg" == --brand-title=* ]]; then
-        HAS_BRAND_ARG=true
-    elif [ "$arg" = "--context-monitor" ] || [[ "$arg" == --context-monitor=* ]] || [ "$arg" = "--with-context-monitor" ] || [ "$arg" = "--no-context-monitor" ]; then
+    if [ "$arg" = "--context-monitor" ] || [[ "$arg" == --context-monitor=* ]] || [ "$arg" = "--with-context-monitor" ] || [ "$arg" = "--no-context-monitor" ]; then
         HAS_CTX_ARG=true
     fi
 done
 
-if [ "$HAS_BRAND_ARG" = false ] || [ "$HAS_CTX_ARG" = false ]; then
-    echo ""
-    echo "=========================================="
-    echo "  Antigravity 中文汉化安装工具 ($PLATFORM_LABEL)"
-    echo "=========================================="
-fi
-
-BRAND_ARGS=()
-if [ "$HAS_BRAND_ARG" = false ]; then
-    echo ""
-    echo "请选择左上角品牌显示方式："
-    echo "  [1] 显示英文 Antigravity（默认推荐）"
-    echo "  [2] 不显示品牌名"
-    echo ""
-    CHOICE_VAL=""
-    if [ -t 0 ]; then
-        read -rp "请输入选项 [1/2]（直接按 Enter 默认为 1）: " CHOICE_VAL
-    fi
-    case "$CHOICE_VAL" in
-        2) BRAND_ARGS=(--brand-title hidden) ;;
-        *) BRAND_ARGS=(--brand-title english) ;;
-    esac
-fi
+print_banner
 
 CTX_ARGS=()
 if [ "$HAS_CTX_ARG" = false ]; then
-    echo ""
-    echo "是否额外注入「上下文窗口与速率监控」增强模块？"
-    echo "  [1] 不注入，仅安装纯汉化"
-    echo "  [2] 注入上下文窗口与速率监控模块（含生成速率胶囊与分类构成面板）"
+    print_mode_selector
     echo ""
     CTX_CHOICE=""
     if [ -t 0 ]; then
-        read -rp "请输入选项 [1/2]（直接按 Enter 默认为 1）: " CTX_CHOICE
+        read -rp "  ▸ 请输入选项 [1/2]（直接按 Enter 选择 1）: " CTX_CHOICE
     fi
     case "$CTX_CHOICE" in
         2) CTX_ARGS=(--context-monitor) ;;
@@ -210,32 +252,26 @@ if [ "$HAS_CTX_ARG" = false ]; then
     esac
 fi
 
-echo ""
-echo "[1/2] 正在注入汉化代码..."
-if ! node "$SCRIPT_DIR/localization_engine.js" "${BRAND_ARGS[@]}" "${CTX_ARGS[@]}" "$@"; then
+print_step_start "[1/2] 正在部署简体中文汉化" "正在解析并修补客户端核心资源..."
+if ! node "$SCRIPT_DIR/localization_engine.js" "${CTX_ARGS[@]}" "$@"; then
     echo ""
-    echo "[错误] 注入失败，请检查上方错误信息。"
+    print_err "部署失败，请检查上方错误详情。"
     if [ "$(id -u)" -ne 0 ]; then
-        echo "提示：如果上方显示“权限不足”或 “EACCES”，请使用 sudo 重新运行此脚本。"
-        echo "示例：sudo ./install.sh"
+        printf "  ${C_DIM}提示：若上方提示权限不足或 EACCES，请使用 sudo ./install.sh 重试。${C_RESET}\n"
     fi
     wait_on_error
     exit 1
 fi
 
-echo ""
-echo "[2/2] 注入完成！"
-echo ""
-echo "提示：汉化已成功部署。"
-echo "请重新启动 Antigravity 软件即可畅享全中文界面！"
+print_step_done "[2/2] 简体中文汉化部署完成" "请重启 Antigravity Desktop 以应用最新简体中文界面。"
 echo ""
 
 for i in 5 4 3 2 1; do
-    printf "\r窗口将在 %d 秒后自动退出（按 Enter 立即退出）... " "$i"
+    printf "\r  ${C_DIM}窗口将在 %d 秒后自动关闭（按 Enter 立即退出）...${C_RESET} " "$i"
     if [ -t 0 ]; then
         read -t 1 -r && break || true
     else
         sleep 1
     fi
 done
-printf "\r\033[K已就绪，正在退出...\n"
+printf "\r\033[K  ${C_DIM}已退出。${C_RESET}\n"

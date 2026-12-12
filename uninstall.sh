@@ -14,6 +14,62 @@ else
     PLATFORM_LABEL="Linux"
 fi
 
+# Read current release version dynamically from README.md (single source of truth)
+PKG_VERSION="$(grep -oE 'Version-v[0-9]+\.[0-9]+\.[0-9]+' "$SCRIPT_DIR/README.md" 2>/dev/null | head -n 1 | sed 's/^Version-//' || true)"
+
+# ANSI color & visual helpers (auto-disabled when not a TTY or NO_COLOR is set)
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    C_RESET='\033[0m'
+    C_BOLD='\033[1m'
+    C_DIM='\033[2m'
+    C_CYAN='\033[36m'
+    C_GREEN='\033[32m'
+    C_YELLOW='\033[33m'
+    C_RED='\033[31m'
+else
+    C_RESET=''
+    C_BOLD=''
+    C_DIM=''
+    C_CYAN=''
+    C_GREEN=''
+    C_YELLOW=''
+    C_RED=''
+fi
+
+print_banner() {
+    local ver_text="${PKG_VERSION:-latest}"
+    local ver_pad=$((20 - ${#ver_text}))
+    [ "$ver_pad" -lt 1 ] && ver_pad=1
+    local spaces
+    spaces="$(printf '%*s' "$ver_pad" '')"
+    echo ""
+    printf "${C_CYAN}╭────────────────────────────────────────────────────────╮${C_RESET}\n"
+    printf "${C_CYAN}│${C_RESET}  ${C_BOLD}Antigravity Desktop 简体中文汉化${C_RESET}%s${C_CYAN}${C_BOLD}%s${C_RESET}  ${C_CYAN}│${C_RESET}\n" "$spaces" "$ver_text"
+    printf "${C_CYAN}│${C_RESET}  ${C_DIM}还原向导 · %-5s · 从备份恢复官方原版英文${C_RESET}             ${C_CYAN}│${C_RESET}\n" "$PLATFORM_LABEL"
+    printf "${C_CYAN}╰────────────────────────────────────────────────────────╯${C_RESET}\n"
+}
+
+print_step_start() {
+    echo ""
+    printf "  ${C_CYAN}●${C_RESET} ${C_BOLD}%s${C_RESET}\n" "$1"
+    printf "  ${C_DIM}│ %s${C_RESET}\n" "$2"
+    echo ""
+}
+
+print_step_done() {
+    echo ""
+    printf "  ${C_GREEN}✔${C_RESET} ${C_BOLD}%s${C_RESET}\n" "$1"
+    printf "  ${C_GREEN}╰─${C_RESET} ${C_DIM}%s${C_RESET}\n" "$2"
+}
+
+print_warn() {
+    printf "  ${C_YELLOW}⚠${C_RESET} %s\n" "$1"
+}
+
+print_err() {
+    printf "  ${C_RED}✖ %s${C_RESET}\n" "$1"
+}
+
 wait_on_error() {
     echo ""
     if [ -t 0 ]; then
@@ -123,14 +179,13 @@ fi
 
 if ! command -v node >/dev/null 2>&1; then
     echo ""
-    echo "[错误] 未检测到 Node.js 环境！"
-    echo "Antigravity 汉化工具需要 Node.js 支持（建议 v16 或更高版本）。"
-    echo "请访问 https://nodejs.org/ 下载安装最新 LTS 版本。"
+    print_err "未检测到 Node.js 运行环境"
+    echo "  Antigravity Desktop 简体中文汉化需要基础 Node.js 支持（建议 LTS 版本）。"
+    echo "  请前往 https://nodejs.org/ 下载安装最新 LTS 版本。"
     if [ "$OS_NAME" = "Darwin" ]; then
-        echo "提示：macOS 用户亦可使用 Homebrew 安装："
-        echo "  brew install node"
+        printf "  ${C_DIM}macOS 亦可使用 Homebrew 安装：brew install node${C_RESET}\n"
     else
-        echo "提示：Linux 用户亦可使用包管理器安装（例如 sudo apt install nodejs）。"
+        printf "  ${C_DIM}Linux 亦可使用包管理器安装（例如：sudo apt install nodejs）${C_RESET}\n"
     fi
     wait_on_error
     exit 1
@@ -144,45 +199,41 @@ set -e
 
 if [ "$CHECK_STATUS" -eq 2 ] && [ "$(id -u)" -ne 0 ]; then
     if command -v sudo >/dev/null 2>&1; then
-        echo "[提示] 检测到 Antigravity 安装在系统目录，需要管理员权限，正在请求提权..."
+        print_warn "检测到 Antigravity 安装在系统目录，正在请求管理员权限..."
         if [ -x "$SCRIPT_DIR/uninstall.sh" ]; then
             exec sudo env "PATH=$PATH" "$SCRIPT_DIR/uninstall.sh" "$@"
         else
             exec sudo env "PATH=$PATH" bash "$SCRIPT_DIR/uninstall.sh" "$@"
         fi
     else
-        echo "[权限不足] 目标安装目录位于系统目录，需要 root 权限，且当前环境未找到 sudo 命令。"
-        echo "请切换为 root 用户后重新运行此脚本。"
+        print_err "目标目录位于系统路径，需要管理员权限，且当前环境未找到 sudo 命令。"
+        echo "  请切换为 root 用户后重新运行此脚本。"
         wait_on_error
         exit 1
     fi
 fi
 
-echo ""
-echo "[1/2] 正在还原官方文件..."
+print_banner
+print_step_start "[1/2] 正在还原官方原版英文" "正在从备份恢复原始客户端资源..."
 if ! node "$SCRIPT_DIR/localization_engine.js" --huifu "$@"; then
     echo ""
-    echo "[错误] 还原失败，请检查上方错误信息。"
+    print_err "还原失败，请检查上方错误详情。"
     if [ "$(id -u)" -ne 0 ]; then
-        echo "提示：如果上方显示“权限不足”或 “EACCES”，请使用 sudo 重新运行此脚本。"
-        echo "示例：sudo ./uninstall.sh"
+        printf "  ${C_DIM}提示：若上方提示权限不足或 EACCES，请使用 sudo ./uninstall.sh 重试。${C_RESET}\n"
     fi
     wait_on_error
     exit 1
 fi
 
-echo ""
-echo "[2/2] 还原完成！"
-echo ""
-echo "提示：Antigravity 已恢复至官方原版英文状态。"
+print_step_done "[2/2] 已无损恢复为官方原版英文" "请重启 Antigravity Desktop 以生效。"
 echo ""
 
 for i in 5 4 3 2 1; do
-    printf "\r窗口将在 %d 秒后自动退出（按 Enter 立即退出）... " "$i"
+    printf "\r  ${C_DIM}窗口将在 %d 秒后自动关闭（按 Enter 立即退出）...${C_RESET} " "$i"
     if [ -t 0 ]; then
         read -t 1 -r && break || true
     else
         sleep 1
     fi
 done
-printf "\r\033[K已就绪，正在退出...\n"
+printf "\r\033[K  ${C_DIM}已退出。${C_RESET}\n"

@@ -841,6 +841,7 @@
   "Scheduled": "计划的",
   "Scopes:": "权限范围:",
   "Scroll to Bottom": "滚动到底部",
+  "Scroll to Top": "滚动到顶部",
   "Search Across Conversations": "跨会话搜索",
   "Search all convos...": "搜索所有会话...",
   "Search automations...": "搜索自动化...",
@@ -1431,5 +1432,14 @@
   "Sign in again": "重新登录",
   "Most popular first": "最受欢迎优先",
   "Most relevant first": "最相关优先",
-  "Category": "分类"
+  "Category": "分类",
+  "Browsing data": "浏览数据",
+  "Clear history, cookies and site data from the built-in browser, or manage cookies for each site.": "清除内置浏览器中的历史记录、Cookie 和站点数据，或管理各个站点的 Cookie.",
+  "Cookies by Site": "按站点管理 Cookie",
+  "Cookies the built-in browser stores for each site. Deleting a site's cookies usually signs you out of it. Other site data (local storage, IndexedDB, cache) is cleared only by Browsing data → Clear.": "内置浏览器为各个站点存储的 Cookie. 删除站点的 Cookie 通常会使您退出该站点登录. 其他站点数据(本地存储、IndexedDB、缓存)仅通过\"浏览数据 → 清除\"清理.",
+  "Search sites...": "搜索站点...",
+  "Claude and GPT models": "Claude模型",
+  "Mute Tab": "静音标签页",
+  "Unmute Tab": "取消静音标签页",
+  "Interactive guide to design, create, verify, and troubleshoot scheduled background automations. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. \"summarize my emails every morning\", \"every Monday send me a to-do list\") or diagnose why an existing scheduled automation missed or failed to deliver. Also triggered by the /automation slash command.": "用于设计、创建、验证和排查定时后台自动化的交互式指南. 当用户希望创建自动化或周期性计划任务(例如\"每天早上汇总我的邮件\"、\"每周一向我发送待办清单\")，或诊断现有定时自动化任务为何漏执行或发送失败时使用此技能. 亦可通过 /automation 斜杠命令触发."
 }
