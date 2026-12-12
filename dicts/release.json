@@ -1441,5 +1441,8 @@
   "Claude and GPT models": "Claude模型",
   "Mute Tab": "静音标签页",
   "Unmute Tab": "取消静音标签页",
-  "Interactive guide to design, create, verify, and troubleshoot scheduled background automations. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. \"summarize my emails every morning\", \"every Monday send me a to-do list\") or diagnose why an existing scheduled automation missed or failed to deliver. Also triggered by the /automation slash command.": "用于设计、创建、验证和排查定时后台自动化的交互式指南. 当用户希望创建自动化或周期性计划任务(例如\"每天早上汇总我的邮件\"、\"每周一向我发送待办清单\")，或诊断现有定时自动化任务为何漏执行或发送失败时使用此技能. 亦可通过 /automation 斜杠命令触发."
+  "Interactive guide to design, create, verify, and troubleshoot scheduled background automations. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. \"summarize my emails every morning\", \"every Monday send me a to-do list\") or diagnose why an existing scheduled automation missed or failed to deliver. Also triggered by the /automation slash command.": "用于设计、创建、验证和排查定时后台自动化的交互式指南. 当用户希望创建自动化或周期性计划任务(例如\"每天早上汇总我的邮件\"、\"每周一向我发送待办清单\")，或诊断现有定时自动化任务为何漏执行或发送失败时使用此技能. 亦可通过 /automation 斜杠命令触发.",
+  "Brief me on my meetings every morning": "每天早上向我简报会议安排",
+  "Catch up on my recent meeting notes": "快速了解我最近的会议记录",
+  "Summarize a spreadsheet": "总结一份电子表格"
 }
