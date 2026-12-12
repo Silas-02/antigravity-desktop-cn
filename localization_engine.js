@@ -8823,9 +8823,10 @@ ${translationJs}
 
         trayPatched = trayPatched.replace(targetInsert, replacementInsert);
 
-        const countRegex = /countItem\.label\s*=\s*\([\s\S]*?' running';/g;
-        const replacementCount = "countItem.label = count > 0 ? `${count} 个智能体运行中` : '无运行中的智能体';";
-        trayPatched = trayPatched.replace(countRegex, replacementCount);
+        // v2.40.0 起运行中智能体数量收敛为独立格式化函数，旧版 countItem.label 内联赋值已不存在
+        const countFuncRegex = /function formatRunningAgentsLabel\(count\)\s*\{[\s\S]*?\n\}/;
+        const replacementCountFunc = "function formatRunningAgentsLabel(count) {\n    return count > 0 ? `${count} 个智能体运行中` : '无运行中的智能体';\n}";
+        trayPatched = trayPatched.replace(countFuncRegex, replacementCountFunc);
 
         filePatches["dist/tray.js"] = trayPatched;
         console.log(`[修改] 任务栏菜单汉化注入成功！`);
