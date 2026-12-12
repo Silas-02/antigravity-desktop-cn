@@ -3,6 +3,12 @@ const path = require('path');
 const child_process = require('child_process');
 const vm = require('vm');
 
+// 从 Electron 系终端（DSH / VS Code 等）继承的 ELECTRON_RUN_AS_NODE 会让安装后
+// 自动重启的 Antigravity 以纯 Node 模式启动并立即退出，这里在派生子进程前统一清理。
+if (process.env.ELECTRON_RUN_AS_NODE) {
+    delete process.env.ELECTRON_RUN_AS_NODE;
+}
+
 if (process.platform === 'win32') {
     const defaultNodePaths = [
         'C:\\Program Files\\nodejs',
