@@ -6,16 +6,16 @@
 
 <p>
   <strong>专为 Google Antigravity 桌面端打造的跨平台简体中文本地化方案</strong><br />
-  <sub>原生 Node.js 离线注入 · 严格内容隔离防误译 · 可选上下文监控 · 一键无损还原</sub>
+  <sub>原生 Node.js 离线注入 · 严格内容隔离防误译 · 可选上下文监控与插件详情翻译 · 一键无损还原</sub>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v2.40.0-2563eb?style=flat-square&labelColor=1e293b" alt="Version v2.40.0" />&nbsp;<img src="https://img.shields.io/badge/Antigravity-v2.40.0-0d9488?style=flat-square&labelColor=1e293b" alt="Target Antigravity v2.40.0" />&nbsp;<img src="https://img.shields.io/badge/Updated-2026--12--12-0284c7?style=flat-square&labelColor=1e293b" alt="Updated 2026-12-12" /><br />
+  <img src="https://img.shields.io/badge/Version-v2.41.1-2563eb?style=flat-square&labelColor=1e293b" alt="Version v2.41.1" />&nbsp;<img src="https://img.shields.io/badge/Antigravity-v2.41.1-0d9488?style=flat-square&labelColor=1e293b" alt="Target Antigravity v2.41.1" />&nbsp;<img src="https://img.shields.io/badge/Updated-2026--12--16-0284c7?style=flat-square&labelColor=1e293b" alt="Updated 2026-12-16" /><br />
   <img src="https://img.shields.io/badge/Node.js-原生标准库-15803d?style=flat-square&logo=nodedotjs&logoColor=22c55e&labelColor=1e293b" alt="Node.js Native" />&nbsp;<img src="https://img.shields.io/badge/Platform-Win%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square&labelColor=1e293b" alt="Cross Platform" />&nbsp;<img src="https://img.shields.io/badge/License-MIT-6366f1?style=flat-square&labelColor=1e293b" alt="MIT License" />
 </p>
 
 <p align="center">
-  <a href="#features">核心特性</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#showcase">界面效果</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#context-monitor">上下文监控</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#quick-start">快速开始</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#architecture">架构原理</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#structure">项目结构</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#faq">常见问题</a>
+  <a href="#features">核心特性</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#showcase">界面效果</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#context-monitor">上下文监控</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#plugin-translator">插件详情翻译</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#quick-start">快速开始</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#architecture">架构原理</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#structure">项目结构</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#faq">常见问题</a>
 </p>
 
 <br />
@@ -44,8 +44,8 @@
       <sub>原生适配 Windows、macOS 与 Linux；首次注入自动创建 <code>app.asar.bak</code>，macOS 自动清除隔离属性并执行 Inside-Out 自签名，一键秒级还原官方原版。</sub>
     </td>
     <td width="50%" valign="top">
-      <h3>🧩 双商店同步与可选监控</h3>
-      <sub>内置官方插件市场与 MCP 服务器商店双源审计技能，并提供可选安装的 Shadow DOM <strong>上下文窗口、生成速率与分类构成</strong>监控浮卡。</sub>
+      <h3>🧩 双商店同步与可选增强</h3>
+      <sub>内置官方插件市场与 MCP 服务器商店双源审计技能，并提供可选安装的 Shadow DOM <strong>上下文窗口监控</strong>与<strong>插件详情页按需翻译</strong>增强模块。</sub>
     </td>
   </tr>
 </table>
@@ -94,7 +94,7 @@
 ## 📊 上下文窗口与速率监控
 
 > [!NOTE]
-> **可选增强模块**（由 [context_monitor.js](./context_monitor.js) 实现）：安装向导默认选择 `[1] 仅安装简体中文汉化`；如需启用**工具栏生成速率胶囊**、**缓存命中统计**与**上下文分类构成**面板，可在安装时选择 <kbd>[2]</kbd> 或通过 `--context-monitor` 开启。
+> **可选增强模块**（由 [context_monitor.js](./context_monitor.js) 实现）：安装向导默认选择 `[1] 仅安装简体中文汉化`；如需启用**工具栏生成速率胶囊**、**缓存命中统计**与**上下文分类构成**面板，可在安装时选择 <kbd>[2]</kbd>（或 <kbd>[4]</kbd> 全部开启）或通过 `--context-monitor` 启用。
 >
 > *注：仅支持本地运行的会话模型，远程会话（Remote Agents）因 Language Server 不在本地运行而暂不支持监控。*
 
@@ -128,6 +128,58 @@
 
 ---
 
+<a id="plugin-translator"></a>
+## 🌐 插件详情页按需翻译
+
+> [!NOTE]
+> **可选增强模块**（由 [plugin_translator.js](./plugin_translator.js) 实现）：针对插件市场大量第三方与合作伙伴插件的长篇英文简介、README 文档与技能说明，提供**用户主动触发**的按需翻译方案。默认不注入，可在安装时选择 <kbd>[3]</kbd>（或 <kbd>[4]</kbd> 全部开启）或通过 `--plugin-translator` 启用。
+>
+> *注：本模块仅随用户点击按需请求外部翻译接口，绝不消耗 Antigravity 账户会话配额，也不会将第三方插件文案送入带工具权限的 Agent 会话。*
+
+<table width="100%">
+  <tr>
+    <td width="50%" align="center" valign="middle">
+      <img src="./showimg/showplugin_before.png" alt="插件详情页翻译前英文原文与右侧胶囊" width="100%" />
+    </td>
+    <td width="50%" align="center" valign="middle">
+      <img src="./showimg/showplugin_after.png" alt="插件详情页翻译后仅中文视图" width="100%" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <sub><strong>翻译前 · 插件详情页原文</strong> · 右侧悬浮竖排胶囊一键触发</sub>
+    </td>
+    <td width="50%" align="center">
+      <sub><strong>翻译后 · 仅中文视图</strong> · 完整保留表格、链接与行内代码</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="middle">
+      <img src="./showimg/showplugin_settings.png" alt="原生融合插件翻译设置页" width="100%" />
+    </td>
+    <td width="50%" align="center" valign="middle">
+      <img src="./showimg/showplugin_pill_progress.png" alt="竖排胶囊实时翻译进度" width="108" />&nbsp;&nbsp;&nbsp;&nbsp;<img src="./showimg/showplugin_pill_modes.png" alt="竖排胶囊三视图切换" width="108" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <sub><strong>原生融合「插件翻译」设置页</strong> · 位于「模型」栏下方，支持多引擎与密钥链加密</sub>
+    </td>
+    <td width="50%" align="center">
+      <sub><strong>右侧可拖动贴边胶囊</strong> · 实时翻译进度与中文 / 双语 / 原文快捷切换</sub>
+    </td>
+  </tr>
+</table>
+
+<br />
+
+- **📌 竖排贴边胶囊与三视图切换** — 插件详情页右侧提供基于 Shadow DOM 的可拖动悬浮胶囊（靠近右边缘自动贴边吸附），一键翻译后支持在 **仅中文**（默认）、**双语对照** 与 **原文** 间瞬时切换；完整覆盖概览正文、技能列表行、`SKILL.md` 详情弹窗与独立技能页，绝不破坏 React 原生节点或链接交互。
+- **🎛️ 原生融合设置页** — 在 **应用设置 → 模型** 下方原生嵌入 **「插件翻译」** 设置页，采用官方同款弹出下拉菜单与 **5 个快捷模板**（`DeepSeek`、`通义千问`、`Gemini Flash`、`OpenAI 兼容`、`Ollama`），免记忆模型 ID。
+- **⚡ 多引擎接入与并发提速** — 默认开箱使用**免费多源自动降级**（Google 免费端点 → MyMemory 公共 API），亦支持接入 OpenAI 兼容接口（先填入地址与密钥再测试连接并拉取模型列表，按最新版本自动优选低延迟非推理模型，确认后解锁保存）、Google Gemini 与本地 Ollama；采用小批并发与渐进式局部上屏策略，首屏译文即刻呈现。
+- **🔐 密钥链加密与本地缓存** — API Key 在主进程优先调用 Electron `safeStorage`（系统密钥链 / DPAPI）加密保存（无密钥链环境降级为 `0600` 仅当前用户可读权限），绝不向渲染层回传明文；配置与 SHA-256 持久化译文缓存统一保存在 `~/.gemini/antigravity/ag-plugin-translator-*.json`，升级汉化包不丢失。
+
+---
+
 <a id="quick-start"></a>
 ## 🚀 快速开始
 
@@ -152,7 +204,7 @@
 
 > [!TIP]
 > **命令行进阶参数**（适用于 `./install.sh` / `./uninstall.sh`，或直接传入 `node localization_engine.js`）
-> - **指定安装模式**：`--context-monitor`（直接启用上下文监控，跳过交互） · `--no-context-monitor`（仅安装纯汉化，跳过交互）
+> - **指定安装模式**（交互模式支持 `[1]` 纯汉化 · `[2]` +上下文监控 · `[3]` +插件详情翻译 · `[4]` 全部开启）：可组合 `--context-monitor` / `--no-context-monitor` 与 `--plugin-translator` / `--no-plugin-translator` 跳过交互直接安装
 > - **指定客户端路径**：若自动定位失败，追加 `--install-dir "/path/to/Antigravity"` 手动指定安装目录
 > - **跳过自动关进程**：追加 `--no-kill` 可在已手动关闭客户端时跳过进程检测与关闭
 
@@ -168,7 +220,8 @@ flowchart LR
     C --> D["主进程定点补丁 (menu / tray / updater / wsl / ipc)"]
     C --> E["渲染层 preload.js 注入 (WeakMap + Shadow DOM)"]
     C -. "可选 --context-monitor" .-> F["contextMonitor.js (只读 IPC 指标采集)"]
-    D & E & F --> G["无损重包 & macOS 清除隔离并自签名"]
+    C -. "可选 --plugin-translator" .-> H["pluginTranslator.js (详情按需翻译与 IPC 桥接)"]
+    D & E & F & H --> G["无损重包 & macOS 清除隔离并自签名"]
 ```
 
 ### 🛡️ 内容隔离与匹配机制边界
@@ -192,6 +245,7 @@ flowchart LR
 | `wsl.js` / `provisionSplash.js` / `main.js` / `utils.js` / `subframeLocalizationPreload.js` | 汉化 WSL 引导遮罩与错误弹窗，并在 Hub `did-frame-finish-load` 时仅向 `plugin://` 扩展子框架安全注入动态翻译脚本 |
 | `ipcHandlers.js` | 汉化原生右键上下文菜单 |
 | `contextMonitor.js` *(可选)* | 仅在显式启用 `--context-monitor` 后随 `app.asar` 打包并暴露只读 IPC 通道 `ag-ctx:metrics`，渲染上下文监控浮卡 |
+| `pluginTranslator.js` *(可选)* | 仅在显式启用 `--plugin-translator` 后随 `app.asar` 打包并暴露 `ag-tr:*` IPC 桥接，渲染详情页竖排胶囊与原生「插件翻译」设置页 |
 
 </details>
 
@@ -210,6 +264,7 @@ antigravity-desktop-cn/
 ├── uninstall.sh                       # macOS / Linux 终端备份还原入口
 ├── localization_engine.js             # 核心跨平台汉化引擎（ASAR 解包、定向注入、macOS 自签名）
 ├── context_monitor.js                 # 可选上下文窗口、生成速率与分类构成监控模块
+├── plugin_translator.js               # 可选插件详情页按需翻译模块（竖排贴边胶囊 + 原生设置页）
 ├── dicts/                             # 模块化 JSON 汉化词典目录
 │   ├── release.json                   # 当前版本独立主词典（高优先级覆盖）
 │   ├── marketplace_plugins.json       # 官方插件市场双专区专用词典
@@ -280,10 +335,10 @@ sudo apt install -y nodejs
 </details>
 
 <details>
-<summary><strong>4. 官方客户端更新后汉化失效，或想切换是否开启上下文监控？</strong></summary>
+<summary><strong>4. 官方客户端更新后汉化失效，或想切换已安装的可选增强模块？</strong></summary>
 
 - **官方版本升级**：客户端升级会覆盖 `app.asar`，重新运行一次对应平台的安装脚本即可立即恢复汉化（Windows 双击 `Windows-安装简体中文.bat`，macOS 双击 `macOS-安装简体中文.command` 或运行 `./install.sh`，Linux 运行 `./install.sh`）。
-- **随时切换监控模块**：重新运行安装脚本并在模式选择中切换 <kbd>[1]</kbd>（仅安装简体中文汉化）或 <kbd>[2]</kbd>（含上下文窗口与速率监控）即可无损增删监控模块。
+- **随时增删可选模块**：重新运行安装脚本并在模式选择中切换 <kbd>[1]</kbd>（纯汉化）、<kbd>[2]</kbd>（+上下文监控）、<kbd>[3]</kbd>（+插件详情翻译）或 <kbd>[4]</kbd>（全部开启），即可无损重装或清理对应模块。
 
 </details>
 
@@ -291,6 +346,14 @@ sudo apt install -y nodejs
 <summary><strong>5. 开启上下文监控后，为什么远程会话（Remote Agents）中不显示数据？</strong></summary>
 
 上下文窗口与速率监控模块通过主进程只读复用本地 `Language Server` 通道采集指标。远程会话的推理与 Language Server 均运行在云端而非本机，因此仅本地会话模型支持实时监控与分类构成展示。
+
+</details>
+
+<details>
+<summary><strong>6. 开启插件详情页翻译后，API Key 安全吗？会消耗 Antigravity 额度吗？</strong></summary>
+
+- **绝不消耗 Antigravity 账户额度**：翻译请求默认走免费公共端点，或由您自行配置的 OpenAI 兼容 / Gemini / Ollama 接口通过主进程 `electron.net.fetch` 发出，与 Antigravity 登录会话与模型配额完全隔离。
+- **密钥与缓存本地加密存储**：API Key 优先使用 Electron `safeStorage` 调用系统密钥链 / DPAPI 加密后保存在 `~/.gemini/antigravity/ag-plugin-translator-config.json`（降级为 `0600` 权限），且从不向界面回传明文；本地译文缓存保存在同目录 `ag-plugin-translator-cache.json`。
 
 </details>
 

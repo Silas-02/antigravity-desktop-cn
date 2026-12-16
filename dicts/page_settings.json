@@ -364,5 +364,8 @@
   "Carries out the plan: searches, edits, builds, and tests. Pick a faster, cheaper model.": "负责执行计划: 搜索、编辑、构建与测试. 请选择更快、更经济的模型.",
   "Search settings": "搜索设置",
   "Search settings...": "搜索设置...",
-  "Type to search settings": "输入以搜索设置"
+  "Type to search settings": "输入以搜索设置",
+  "Side Panel": "侧边面板",
+  "Floating chat input": "悬浮聊天输入框",
+  "Show a floating input bar at the bottom when the side panel is maximized.": "当侧边面板最大化时，在底部显示悬浮输入栏."
 }

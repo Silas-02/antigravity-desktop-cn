@@ -61,6 +61,12 @@ print_mode_selector() {
     printf "  ${C_CYAN}│${C_RESET}  ${C_BLUE}${C_BOLD}[2]${C_RESET} ${C_BOLD}◈ 简体中文汉化 + 上下文窗口与速率监控${C_RESET}\n"
     printf "  ${C_CYAN}│${C_RESET}        ${C_DIM}附带工具栏生成速率胶囊、缓存命中与分类构成面板${C_RESET}\n"
     printf "  ${C_CYAN}│${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}  ${C_BLUE}${C_BOLD}[3]${C_RESET} ${C_BOLD}◈ 简体中文汉化 + 插件详情页按需翻译${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}        ${C_DIM}免费多源降级 / 自配 LLM，默认中文可选双语并本地缓存${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}  ${C_GREEN}${C_BOLD}[4]${C_RESET} ${C_BOLD}★ 完整增强版（汉化 + 上下文监控 + 插件详情翻译）${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}        ${C_DIM}一次开启全部可选增强模块${C_RESET}\n"
+    printf "  ${C_CYAN}│${C_RESET}\n"
     printf "  ${C_CYAN}└───────────────────────────────────────────────────────${C_RESET}\n"
 }
 
@@ -228,32 +234,37 @@ if [ "$CHECK_STATUS" -eq 2 ] && [ "$(id -u)" -ne 0 ]; then
     fi
 fi
 
-# Parse optional context-monitor flags from arguments or prompt interactively
-HAS_CTX_ARG=false
+# Parse optional feature flags from arguments or prompt interactively
+HAS_OPT_ARG=false
 for arg in "$@"; do
-    if [ "$arg" = "--context-monitor" ] || [[ "$arg" == --context-monitor=* ]] || [ "$arg" = "--with-context-monitor" ] || [ "$arg" = "--no-context-monitor" ]; then
-        HAS_CTX_ARG=true
-    fi
+    case "$arg" in
+        --context-monitor|--context-monitor=*|--with-context-monitor|--no-context-monitor|\
+        --plugin-translator|--plugin-translator=*|--with-plugin-translator|--no-plugin-translator)
+            HAS_OPT_ARG=true
+            ;;
+    esac
 done
 
 print_banner
 
-CTX_ARGS=()
-if [ "$HAS_CTX_ARG" = false ]; then
+OPT_ARGS=()
+if [ "$HAS_OPT_ARG" = false ]; then
     print_mode_selector
     echo ""
-    CTX_CHOICE=""
+    OPT_CHOICE=""
     if [ -t 0 ]; then
-        read -rp "  ▸ 请输入选项 [1/2]（直接按 Enter 选择 1）: " CTX_CHOICE
+        read -rp "  ▸ 请输入选项 [1/2/3/4]（直接按 Enter 选择 1）: " OPT_CHOICE
     fi
-    case "$CTX_CHOICE" in
-        2) CTX_ARGS=(--context-monitor) ;;
-        *) CTX_ARGS=(--no-context-monitor) ;;
+    case "$OPT_CHOICE" in
+        2) OPT_ARGS=(--context-monitor --no-plugin-translator) ;;
+        3) OPT_ARGS=(--no-context-monitor --plugin-translator) ;;
+        4) OPT_ARGS=(--context-monitor --plugin-translator) ;;
+        *) OPT_ARGS=(--no-context-monitor --no-plugin-translator) ;;
     esac
 fi
 
 print_step_start "[1/2] 正在部署简体中文汉化" "正在解析并修补客户端核心资源..."
-if ! node "$SCRIPT_DIR/localization_engine.js" "${CTX_ARGS[@]}" "$@"; then
+if ! node "$SCRIPT_DIR/localization_engine.js" "${OPT_ARGS[@]}" "$@"; then
     echo ""
     print_err "部署失败，请检查上方错误详情。"
     if [ "$(id -u)" -ne 0 ]; then

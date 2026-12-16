@@ -78,15 +78,18 @@ echo %C_CYAN%│%C_RESET%  %C_BOLD%Antigravity Desktop 简体中文汉化%C_RESET%%VER_
 echo %C_CYAN%│%C_RESET%  %C_DIM%安装向导 · Windows · 原生离线注入 · 支持无损还原%C_RESET%        %C_CYAN%│%C_RESET%
 echo %C_CYAN%╰──────────────────────────────────────────────────────────╯%C_RESET%
 
-set "HAS_CTX_ARG="
+set "HAS_OPT_ARG="
 for %%a in (%*) do (
-    if "%%~a"=="--context-monitor" set "HAS_CTX_ARG=1"
-    if "%%~a"=="--with-context-monitor" set "HAS_CTX_ARG=1"
-    if "%%~a"=="--no-context-monitor" set "HAS_CTX_ARG=1"
+    if "%%~a"=="--context-monitor" set "HAS_OPT_ARG=1"
+    if "%%~a"=="--with-context-monitor" set "HAS_OPT_ARG=1"
+    if "%%~a"=="--no-context-monitor" set "HAS_OPT_ARG=1"
+    if "%%~a"=="--plugin-translator" set "HAS_OPT_ARG=1"
+    if "%%~a"=="--with-plugin-translator" set "HAS_OPT_ARG=1"
+    if "%%~a"=="--no-plugin-translator" set "HAS_OPT_ARG=1"
 )
 
-set "CTX_ARG="
-if defined HAS_CTX_ARG goto RUN_INSTALL
+set "OPT_ARGS="
+if defined HAS_OPT_ARG goto RUN_INSTALL
 
 echo.
 echo   %C_CYAN%┌─%C_RESET% %C_BOLD%安装模式%C_RESET% %C_DIM%─────────────────────────────────────────────%C_RESET%%C_CYAN%┐%C_RESET%
@@ -97,19 +100,27 @@ echo   %C_CYAN%│%C_RESET%                                                      
 echo   %C_CYAN%│%C_RESET%  %C_BLUE%%C_BOLD%[2]%C_RESET% %C_BOLD%◇ 简体中文汉化 + 上下文窗口与速率监控%C_RESET%             %C_CYAN%│%C_RESET%
 echo   %C_CYAN%│%C_RESET%        %C_DIM%附带工具栏生成速率胶囊、缓存命中与分类构成面板%C_RESET%  %C_CYAN%│%C_RESET%
 echo   %C_CYAN%│%C_RESET%                                                        %C_CYAN%│%C_RESET%
+echo   %C_CYAN%│%C_RESET%  %C_BLUE%%C_BOLD%[3]%C_RESET% %C_BOLD%◇ 简体中文汉化 + 插件详情页按需翻译%C_RESET%               %C_CYAN%│%C_RESET%
+echo   %C_CYAN%│%C_RESET%        %C_DIM%免费多源降级 / 自配 LLM，默认中文可选双语并本地缓存%C_RESET%   %C_CYAN%│%C_RESET%
+echo   %C_CYAN%│%C_RESET%                                                        %C_CYAN%│%C_RESET%
+echo   %C_CYAN%│%C_RESET%  %C_GREEN%%C_BOLD%[4]%C_RESET% %C_BOLD%★ 完整增强版（汉化 + 上下文监控 + 插件详情翻译）%C_RESET%  %C_CYAN%│%C_RESET%
+echo   %C_CYAN%│%C_RESET%        %C_DIM%一次开启全部可选增强模块%C_RESET%                        %C_CYAN%│%C_RESET%
+echo   %C_CYAN%│%C_RESET%                                                        %C_CYAN%│%C_RESET%
 echo   %C_CYAN%└────────────────────────────────────────────────────────┘%C_RESET%
 echo.
-set "CTX_CHOICE=1"
-set /p "CTX_CHOICE=  %C_CYAN%→%C_RESET% 请输入选项 [1/2]（直接按 Enter 选择 1）: "
-set "CTX_ARG=--no-context-monitor"
-if "%CTX_CHOICE%"=="2" set "CTX_ARG=--context-monitor"
+set "OPT_CHOICE=1"
+set /p "OPT_CHOICE=  %C_CYAN%→%C_RESET% 请输入选项 [1/2/3/4]（直接按 Enter 选择 1）: "
+set "OPT_ARGS=--no-context-monitor --no-plugin-translator"
+if "%OPT_CHOICE%"=="2" set "OPT_ARGS=--context-monitor --no-plugin-translator"
+if "%OPT_CHOICE%"=="3" set "OPT_ARGS=--no-context-monitor --plugin-translator"
+if "%OPT_CHOICE%"=="4" set "OPT_ARGS=--context-monitor --plugin-translator"
 
 :RUN_INSTALL
 echo.
 echo   %C_CYAN%●%C_RESET% %C_BOLD%[1/2] 正在部署简体中文汉化%C_RESET%
 echo   %C_DIM%│ 正在解析并修补客户端核心资源...%C_RESET%
 echo.
-"%NODE_CMD%" "%~dp0localization_engine.js" %CTX_ARG% %*
+"%NODE_CMD%" "%~dp0localization_engine.js" %OPT_ARGS% %*
 
 if %errorlevel% neq 0 goto FAIL
 

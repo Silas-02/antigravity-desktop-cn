@@ -27,14 +27,15 @@ if (process.platform === 'win32') {
 
 const DICTS_FOLDER = 'dicts';
 
-function parseContextMonitorOption() {
+function parseCliToggleOption(flagName, withFlagName, noFlagName) {
     const args = process.argv.slice(2);
     const enableValues = new Set(['on', 'true', '1', 'yes', 'enable', 'enabled']);
     const disableValues = new Set(['off', 'false', '0', 'no', 'disable', 'disabled']);
+    const eqPrefix = `${flagName}=`;
     let enabled = false;
     for (let i = 0; i < args.length; i++) {
         const arg = args[i];
-        if (arg === '--context-monitor' || arg === '--with-context-monitor') {
+        if (arg === flagName || arg === withFlagName) {
             const next = args[i + 1];
             if (next && !next.startsWith('-')) {
                 const lower = next.toLowerCase();
@@ -50,10 +51,10 @@ function parseContextMonitorOption() {
                 }
             }
             enabled = true;
-        } else if (arg === '--no-context-monitor') {
+        } else if (arg === noFlagName) {
             enabled = false;
-        } else if (arg.startsWith('--context-monitor=')) {
-            const val = arg.slice('--context-monitor='.length).toLowerCase();
+        } else if (arg.startsWith(eqPrefix)) {
+            const val = arg.slice(eqPrefix.length).toLowerCase();
             if (enableValues.has(val)) enabled = true;
             else if (disableValues.has(val)) enabled = false;
         }
@@ -61,7 +62,8 @@ function parseContextMonitorOption() {
     return enabled;
 }
 
-const ENABLE_CONTEXT_MONITOR = parseContextMonitorOption();
+const ENABLE_CONTEXT_MONITOR = parseCliToggleOption('--context-monitor', '--with-context-monitor', '--no-context-monitor');
+const ENABLE_PLUGIN_TRANSLATOR = parseCliToggleOption('--plugin-translator', '--with-plugin-translator', '--no-plugin-translator');
 
 const SIGNATURE_START = "'__ANTIGRAVITY_CHINESE_LOCALIZATION_START__';";
 const SIGNATURE_END = "'__ANTIGRAVITY_CHINESE_LOCALIZATION_END__';";
@@ -2104,8 +2106,14 @@ function generateJs() {
             source: 'antigravity-guide',
             display: "Antigravity 使用指南",
             descriptions: [
-                'Provides a comprehensive guide, quick reference, and sitemap for Google Antigravity (AGY), including the Antigravity CLI (agy), Antigravity 2.0, Antigravity IDE, Python SDK, slash commands, keybindings, and customizations (skills, rules, MCP, sidecars).',
-                "为 Google Antigravity（AGY）提供全面指南、快速参考和网站地图，涵盖 Antigravity CLI（agy）、Antigravity 2.0、Antigravity IDE、Python SDK、斜杠命令、快捷键及个性化定制（技能、规则、MCP 和 Sidecar）"
+                'Guide and live docs workflow for Google Antigravity (AGY, \`agy\` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations—including short names ("Neon", "Carbon", "Hydrogen", "Orchestrator") when asking about models or plans, not unrelated products like Neon Postgres.',
+                'Guide and live docs workflow for Google Antigravity (AGY, agy CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations—including short names ("Neon", "Carbon", "Hydrogen", "Orchestrator") when asking about models or plans, not unrelated products like Neon Postgres.',
+                'Guide and live docs workflow for Google Antigravity (AGY, \`agy\` CLI, App, IDE, extensions, Python SDK).',
+                'Guide and live docs workflow for Google Antigravity (AGY, agy CLI, App, IDE, extensions, Python SDK).',
+                'Google Antigravity(AGY、\`agy\` CLI、App、IDE、扩展程序、Python SDK)的指南与实时文档工作流. 当询问有关 Antigravity 功能、模型、登录、方案、Google Workspace、企业版 Gemini(Team Standard 与 Team Premium)、按量付费(PAYG)、定价、计费、配额、AI 额度、升级、版本发布或个性化定制的问题时启用——包括询问模型或方案时提到的简称("Neon"、"Carbon"、"Hydrogen"、"Orchestrator")，而非 Neon Postgres 等无关产品.',
+                'Google Antigravity(AGY、agy CLI、App、IDE、扩展程序、Python SDK)的指南与实时文档工作流. 当询问有关 Antigravity 功能、模型、登录、方案、Google Workspace、企业版 Gemini(Team Standard 与 Team Premium)、按量付费(PAYG)、定价、计费、配额、AI 额度、升级、版本发布或个性化定制的问题时启用——包括询问模型或方案时提到的简称("Neon"、"Carbon"、"Hydrogen"、"Orchestrator")，而非 Neon Postgres 等无关产品.',
+                'Google Antigravity(AGY、\`agy\` CLI、App、IDE、扩展程序、Python SDK)的指南与实时文档工作流.',
+                'Google Antigravity(AGY、agy CLI、App、IDE、扩展程序、Python SDK)的指南与实时文档工作流.'
             ]
         },
         {
@@ -3454,6 +3462,8 @@ function getModelUnavailableRetryTranslation(value) {
                     else if (act === 'access to this resource') actTrans = '访问此资源';
                     if (actTrans) return "是否允许" + actTrans + "？";
                 }
+                match = normalized.match(/^Add\\s+\\((\\d+)\\)$/i);
+                if (match) return "添加 (" + match[1] + ")";
                 break;
             }
             case 'b': {
@@ -3497,9 +3507,10 @@ function getModelUnavailableRetryTranslation(value) {
                 break;
             }
             case 'f': {
-                match = normalized.match(/^File exceeds the (\\d+(?:\\.\\d+)?\\s*(?:[KMGTP]?B|bytes?))\\s+display limit(?:\\s*\\(([^)]+)\\))?\\.?$/i);
+                match = normalized.match(/^File exceeds the (\\d+(?:\\.\\d+)?\\s*(?:[KMGTP]?B|bytes?))\\s+display limit(?:\\s*\\(([^)]+)\\))?(?:,\\s*so it can't be opened or downloaded here)?(\\.?)$/i);
                 if (match) {
-                    return "文件超过 " + match[1] + " 显示限制" + (match[2] ? " (" + match[2] + ")" : "");
+                    const hasCantOpen = /so it can't be opened or downloaded here/i.test(normalized);
+                    return "文件超过 " + match[1] + " 显示限制" + (match[2] ? " (" + match[2] + ")" : "") + (hasCantOpen ? "，因此无法在此打开或下载" + (match[3] || "") : "");
                 }
                 match = normalized.match(/^Failed to start\\s+["“](.+?)["”][.。]?$/i);
                 if (match) return "启动“" + match[1] + "”失败";
@@ -9128,6 +9139,35 @@ ${translationJs}
         }
     } else {
         console.warn(`[警告] 未找到 context_monitor.js，已跳过上下文监控模块挂载。`);
+    }
+
+    // 9.6 插件详情页按需翻译模块注入（默认关闭，需显式开启 --plugin-translator）
+    if (typeof filePatches["dist/main.js"] === "string") {
+        filePatches["dist/main.js"] = removeMarkedBlocks(filePatches["dist/main.js"], "'__AG_PLUGIN_TR_START__';", "'__AG_PLUGIN_TR_END__';");
+    }
+    if (typeof filePatches["dist/preload.js"] === "string") {
+        filePatches["dist/preload.js"] = removeMarkedBlocks(filePatches["dist/preload.js"], "'__AG_PLUGIN_TR_BRIDGE_START__';", "'__AG_PLUGIN_TR_BRIDGE_END__';");
+    }
+    const pluginTranslatorPath = path.join(__dirname, "plugin_translator.js");
+    if (!ENABLE_PLUGIN_TRANSLATOR) {
+        console.log(`[跳过] 未启用插件详情页按需翻译模块（默认跳过，如需启用请在安装时选择开启或传入 --plugin-translator）。`);
+    } else if (fs.existsSync(pluginTranslatorPath)) {
+        try {
+            const pluginTranslatorSrc = fs.readFileSync(pluginTranslatorPath, "utf-8");
+            new vm.Script(pluginTranslatorSrc);
+            filePatches["dist/pluginTranslator.js"] = pluginTranslatorSrc;
+            if (typeof filePatches["dist/main.js"] === "string") {
+                filePatches["dist/main.js"] = filePatches["dist/main.js"] + "\n'__AG_PLUGIN_TR_START__';\ntry{require('./pluginTranslator.js');}catch(_e){}\n'__AG_PLUGIN_TR_END__';\n";
+            }
+            if (typeof filePatches["dist/preload.js"] === "string") {
+                filePatches["dist/preload.js"] = filePatches["dist/preload.js"] + "\n'__AG_PLUGIN_TR_BRIDGE_START__';\ntry{electron_1.contextBridge.exposeInMainWorld('__agTrBridge',{translate:(texts,force)=>electron_1.ipcRenderer.invoke('ag-tr:translate',{texts,force:Boolean(force)}),getConfig:()=>electron_1.ipcRenderer.invoke('ag-tr:config-get'),setConfig:(config)=>electron_1.ipcRenderer.invoke('ag-tr:config-set',config),clearCache:()=>electron_1.ipcRenderer.invoke('ag-tr:cache-clear'),testConfig:(config)=>electron_1.ipcRenderer.invoke('ag-tr:test',config)});}catch(_e){}\n'__AG_PLUGIN_TR_BRIDGE_END__';\n";
+            }
+            console.log(`[修改] 插件详情页按需翻译模块注入成功！`);
+        } catch (trErr) {
+            console.warn(`[警告] 插件详情页按需翻译模块校验失败，已跳过挂载: ${trErr.message}`);
+        }
+    } else {
+        console.warn(`[警告] 未找到 plugin_translator.js，已跳过插件详情页按需翻译模块挂载。`);
     }
 
     // 10. 打包并写入 app.asar

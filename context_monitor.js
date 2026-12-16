@@ -880,8 +880,8 @@
             usedTokens,
             maxTokens,
             remainingTokens: maxTokens === null ? null : Math.max(0, maxTokens - usedTokens),
-            usedFraction: maxTokens === null ? null : usedTokens / maxTokens,
-            remainingFraction: maxTokens === null ? null : Math.max(0, 1 - usedTokens / maxTokens),
+            usedFraction: maxTokens === null ? null : Math.min(1, Math.max(0, usedTokens / maxTokens)),
+            remainingFraction: maxTokens === null ? null : Math.min(1, Math.max(0, 1 - usedTokens / maxTokens)),
             model: resolveModelDisplayName(chatModel, modelCatalog),
         };
     }
@@ -1000,7 +1000,9 @@
     /** 按官方 tokenBreakdown 原生分类直接构建上下文构成（不做步骤估算二次拆分） */
     function buildContextBreakdown(context, latestChat) {
         if (!context) return null;
-        const denom = context.maxTokens !== null && context.maxTokens > 0 ? context.maxTokens : context.usedTokens;
+        const denom = context.maxTokens !== null && context.maxTokens > 0
+            ? Math.max(context.maxTokens, context.usedTokens || 0)
+            : context.usedTokens;
         const basis = context.maxTokens !== null && context.maxTokens > 0 ? 'window' : 'used';
 
         const rawBreakdown = latestChat &&
@@ -1376,8 +1378,11 @@
             if (!entry || typeof entry.totalTokens !== 'number') {
                 return { text: '—', title: '' };
             }
-            const pctText = typeof entry.hitRate === 'number' && Number.isFinite(entry.hitRate)
-                ? `${(entry.hitRate * 100).toFixed(entry.hitRate >= 0.9995 || entry.hitRate === 0 ? 0 : 1)}%`
+            const hitRate = typeof entry.hitRate === 'number' && Number.isFinite(entry.hitRate)
+                ? Math.min(1, Math.max(0, entry.hitRate))
+                : null;
+            const pctText = hitRate !== null
+                ? `${(hitRate * 100).toFixed(hitRate >= 0.9995 || hitRate === 0 ? 0 : 1)}%`
                 : '—';
             const text = entry.hitRate === null
                 ? '—'
@@ -1785,7 +1790,7 @@
                         transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
                     }
                     .bd-seg[data-free="true"] {
-                        flex: 1 1 auto;
+                        flex: 1 1 0%;
                         min-width: 0;
                         background: transparent !important;
                     }
@@ -2534,8 +2539,8 @@
         function computeStatusState(payload) {
             const ctx = payload && payload.context;
             const hasRatio = Boolean(ctx && typeof ctx.usedFraction === 'number' && Number.isFinite(ctx.usedFraction));
-            const ratio = hasRatio ? Math.max(0, ctx.usedFraction) : 0;
-            const clampedRatio = Math.min(1, ratio);
+            const ratio = hasRatio ? Math.min(1, Math.max(0, ctx.usedFraction)) : 0;
+            const clampedRatio = ratio;
 
             let level = 'idle';
             let badgeText = '待采样';
@@ -2556,8 +2561,9 @@
 
         function formatPct(fraction) {
             if (typeof fraction !== 'number' || !Number.isFinite(fraction) || fraction <= 0) return '0.0%';
-            if (fraction < 0.0005) return '<0.1%';
-            return `${(fraction * 100).toFixed(1)}%`;
+            const clamped = Math.min(1, fraction);
+            if (clamped < 0.0005) return '<0.1%';
+            return `${(clamped * 100).toFixed(1)}%`;
         }
 
         function replaceChildrenSafe(parent, nodes) {
@@ -2586,26 +2592,23 @@
             if (!breakdownOpen) return;
 
             const denom = bd && typeof bd.denomTokens === 'number' ? bd.denomTokens : 0;
-            const segs = [];
+            const segCandidates = [];
             const catRows = [];
             const categories = bd && Array.isArray(bd.categories) ? bd.categories : [];
             for (const cat of categories) {
                 const tokStr = formatCompactTokens(cat.tokens);
-                const pctStr = cat.fraction === null || cat.fraction === undefined ? '—' : formatPct(cat.fraction);
+                const rawFrac = cat.fraction;
+                const pctStr = rawFrac === null || rawFrac === undefined ? '—' : formatPct(rawFrac);
                 const title = `${cat.label}: ${formatExactTokens(cat.tokens)}${pctStr !== '—' ? ` · ${pctStr}` : ''}`;
-                const frac = typeof cat.fraction === 'number'
-                    ? cat.fraction
-                    : (denom > 0 && typeof cat.tokens === 'number' ? cat.tokens / denom : 0);
+                const frac = typeof rawFrac === 'number'
+                    ? Math.min(1, Math.max(0, rawFrac))
+                    : (denom > 0 && typeof cat.tokens === 'number' ? Math.min(1, Math.max(0, cat.tokens / denom)) : 0);
                 if (denom > 0 && typeof cat.tokens === 'number' && cat.tokens > 0 && frac > 0) {
-                    const pct = Math.min(100, Math.max(0, frac * 100));
-                    segs.push(
-                        h('span', {
-                            class: 'bd-seg',
-                            title,
-                            'data-free': cat.isFree ? 'true' : undefined,
-                            style: `width:${pct.toFixed(2)}%;${cat.isFree ? '' : `background:${cat.color || '#64748b'};`}`,
-                        })
-                    );
+                    segCandidates.push({
+                        cat,
+                        title,
+                        pct: Math.min(100, Math.max(0, frac * 100)),
+                    });
                 }
                 catRows.push(
                     h(
@@ -2618,6 +2621,23 @@
                     )
                 );
             }
+            const usedSum = segCandidates.reduce((s, item) => s + (item.cat.isFree ? 0 : item.pct), 0);
+            const scale = usedSum > 100 ? (100 / usedSum) : 1;
+            const segs = segCandidates.map((item) => {
+                if (item.cat.isFree) {
+                    return h('span', {
+                        class: 'bd-seg',
+                        title: item.title,
+                        'data-free': 'true',
+                    });
+                }
+                const pct = Math.min(100, Math.max(0, item.pct * scale));
+                return h('span', {
+                    class: 'bd-seg',
+                    title: item.title,
+                    style: `width:${pct.toFixed(2)}%;background:${item.cat.color || '#64748b'};`,
+                });
+            });
             if (barEl) {
                 replaceChildrenSafe(barEl, segs);
                 barEl.hidden = segs.length === 0;

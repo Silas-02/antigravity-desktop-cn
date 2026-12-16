@@ -4,7 +4,7 @@
 
 ## 1. 当前目标与权威基准
 
-- **当前版本**：当前汉化发布版本为 **v2.40.0**，匹配官方 **Antigravity v2.40.0** 客户端。当前版本独立词典固定为 `dicts/release.json`（文件名不随版本变化，版本号仅在本文件与 `README.md` 中维护）；三端安装/还原脚本运行时会自动从 `README.md` 顶部的 `Version-vX.Y.Z` 徽章动态读取当前版本号，升级时请保持该徽章格式与发布日期一致，勿在脚本中硬编码版本号。
+- **当前版本**：当前汉化发布版本为 **v2.41.1**，匹配官方 **Antigravity v2.41.1** 客户端。当前版本独立词典固定为 `dicts/release.json`（文件名不随版本变化，版本号仅在本文件与 `README.md` 中维护）；三端安装/还原脚本运行时会自动从 `README.md` 顶部的 `Version-vX.Y.Z` 徽章动态读取当前版本号，升级时请保持该徽章格式与发布日期一致，勿在脚本中硬编码版本号。
 - **权威依据**：以仓库实际文件与可执行行为为准。进行版本升级时，直接在 `dicts/release.json` 上审慎增删迁移词条，严禁按版本号新建或重命名字典文件；该文件名须在字母序上排在其他分包字典之后（引擎按文件名排序加载，后加载者覆盖同名键）。保持面向用户的安装、还原、支持平台与路径说明与引擎逻辑严格一致。
 
 ## 2. 词典归属与语义规则
@@ -69,3 +69,9 @@
 - **挂载与隔离边界**：`context_monitor.js` 为**可选增强模块**（默认不注入），仅在 `localization_engine.js`（第 9.5 步）显式传入 `--context-monitor` 或通过 `install.sh` / `Windows-安装简体中文.bat` 交互选择开启时才打包为 `dist/contextMonitor.js` 并通过 `ag-ctx:metrics` IPC 桥接；维护或升级引擎时须保留该可选挂载点及未启用时的清理逻辑。监控 UI 直接使用简体中文并挂载于带 `data-ag-localization-skip` 标记的 Shadow DOM 中，严禁将其界面文案录入 `dicts/*.json`。
 - **只读采集与动态模型映射**：指标采集必须经主进程内置 `./languageServer` 通道并保持流式白名单裁剪（不驻留对话/文件正文），严禁扫描或读取 `language_server` 二进制；模型显示名优先通过 `GetUserStatus` 动态获取客户端配置并辅以通用清洗，禁止硬编码特定内部占位符或第三方模型代号对照表。
 - **跨平台与自检要求**：路径分类正则与主进程探测逻辑须同时兼容 Windows、macOS 与 Linux，严禁写入硬编码系统路径或调用平台专属进程探测命令；修改 `context_monitor.js` 后须执行 `node -c context_monitor.js` 与 `node scripts/ag_audit.js check` 校验。
+
+## 9. 插件详情页按需翻译模块（plugin_translator.js）
+
+- **挂载与隔离边界**：`plugin_translator.js` 为**可选增强模块**（默认不注入），仅在 `localization_engine.js`（第 9.6 步）显式传入 `--plugin-translator` 或通过 `install.sh` / `Windows-安装简体中文.bat` 交互选择开启时才打包为 `dist/pluginTranslator.js` 并通过 `ag-tr:*` IPC 桥接（`window.__agTrBridge`）；未启用或还原时须清理主进程与 preload 注入标记。详情页右侧可拖动贴边胶囊使用带 `data-ag-localization-skip` 的 Shadow DOM，配置界面原生融合在应用设置「模型」栏下方的「插件翻译」页（同样带 `data-ag-localization-skip` 标记），严禁将其界面文案录入 `dicts/*.json`。
+- **安全与持久化边界**：IPC 通道仅放行本地 Hub 来源，禁止使用 Antigravity 账户会话配额或调用第三方不可信内容进入带工具权限的 Agent 会话；出站翻译请求统一经主进程 `electron.net.fetch`（默认免费多源降级，支持自定义 OpenAI 兼容 / Gemini / Ollama 接口），API Key 优先经 `electron.safeStorage` 系统密钥链 / DPAPI 加密（降级 `0600` 权限）且不向渲染层回传明文，配置与 SHA-256 本地缓存保存在用户目录 `~/.gemini/antigravity/ag-plugin-translator-*.json`。
+- **DOM 零破坏与自检要求**：双语/仅中文视图切换不得删除、替换或包裹 React 托管的原节点（仅追加带 `data-ag-localization-skip` 的 `.ag-tr-bilingual` 子节点并以 CSS 类控制显隐）；修改 `plugin_translator.js` 后须执行 `node -c plugin_translator.js` 与 `node scripts/ag_audit.js check` 校验。
