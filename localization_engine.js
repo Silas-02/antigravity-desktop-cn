@@ -681,7 +681,7 @@ function generateJs() {
         match = normalized.match(/^(?:Show\\s+more|显示更多)\\s*[（(]\\s*(\\d+)\\s*[)）]$/i);
         if (match) return "显示更多 (" + match[1] + ")";
 
-        match = normalized.match(/^(\\+)?\\s*(\\d+)\\s+more\\s+lines?$/i);
+        match = normalized.match(/^(\\+)?\\s*(\\d[\\d,]*)\\s+more\\s+lines?$/i);
         if (match) return (match[1] ? match[1] : "") + match[2] + " 行代码";
 
         match = normalized.match(/^(\\d+)\\s+hidden\\s+hosts?$/i);
@@ -7867,9 +7867,10 @@ function getPosixProcessTable() {
 function isPosixAntigravityMainProcess(entry, targetUid = getPosixTargetUid()) {
     if (targetUid !== null && entry.uid !== targetUid) return false;
     if (/(?:^|\s)--type(?:=|\s)/i.test(entry.args)) return false;
+    if (/(?:^|\s)--import(?:=|\s)/i.test(entry.args)) return false;
 
     const commBase = path.basename(entry.comm).toLowerCase();
-    if (commBase === 'antigravity') return true;
+    if (commBase === 'antigravity' || commBase === 'antigravity-app') return true;
 
     return /^\s*\/.*\/Antigravity\.app\/Contents\/MacOS\/Antigravity(?:\s|$)/i.test(entry.args);
 }
@@ -8170,7 +8171,7 @@ function detectInstallationDir(manualDir, options = {}) {
         const addSystemCandidates = () => {
             try {
                 const whichOut = child_process.execSync(
-                    'command -v antigravity 2>/dev/null || which antigravity 2>/dev/null || command -v agy 2>/dev/null || which agy 2>/dev/null || command -v Antigravity 2>/dev/null || which Antigravity 2>/dev/null',
+                    'command -v antigravity 2>/dev/null || which antigravity 2>/dev/null || command -v antigravity-app 2>/dev/null || which antigravity-app 2>/dev/null || command -v agy 2>/dev/null || which agy 2>/dev/null || command -v Antigravity 2>/dev/null || which Antigravity 2>/dev/null',
                     { encoding: 'utf-8' }
                 ).trim();
                 if (whichOut && fs.existsSync(whichOut)) {
@@ -8178,12 +8179,14 @@ function detectInstallationDir(manualDir, options = {}) {
                     try { realP = fs.realpathSync(whichOut); } catch (e) {}
                     addCandidate(path.dirname(realP));
                     try {
-                        const fileContent = fs.readFileSync(realP, 'utf-8');
-                        const scriptMatch = fileContent.match(/(?:\/opt|\/usr|\/home\/[^\s'"]+)\/[^\s'"]*antigravity[^\s'"]*/i);
-                        if (scriptMatch && fs.existsSync(scriptMatch[0])) {
-                            let target = scriptMatch[0];
-                            try { target = fs.realpathSync(target); } catch (e) {}
-                            addCandidate(fs.statSync(target).isDirectory() ? target : path.dirname(target));
+                        if (fs.statSync(realP).size <= 64 * 1024) {
+                            const fileContent = fs.readFileSync(realP, 'utf-8');
+                            const scriptMatch = fileContent.match(/(?:\/opt|\/usr|\/home\/[^\s'"]+)\/[^\s'"]*antigravity[^\s'"]*/i);
+                            if (scriptMatch && fs.existsSync(scriptMatch[0])) {
+                                let target = scriptMatch[0];
+                                try { target = fs.realpathSync(target); } catch (e) {}
+                                addCandidate(fs.statSync(target).isDirectory() ? target : path.dirname(target));
+                            }
                         }
                     } catch (e) {}
                 }
@@ -9160,7 +9163,7 @@ ${translationJs}
                 filePatches["dist/main.js"] = filePatches["dist/main.js"] + "\n'__AG_PLUGIN_TR_START__';\ntry{require('./pluginTranslator.js');}catch(_e){}\n'__AG_PLUGIN_TR_END__';\n";
             }
             if (typeof filePatches["dist/preload.js"] === "string") {
-                filePatches["dist/preload.js"] = filePatches["dist/preload.js"] + "\n'__AG_PLUGIN_TR_BRIDGE_START__';\ntry{electron_1.contextBridge.exposeInMainWorld('__agTrBridge',{translate:(texts,force)=>electron_1.ipcRenderer.invoke('ag-tr:translate',{texts,force:Boolean(force)}),getConfig:()=>electron_1.ipcRenderer.invoke('ag-tr:config-get'),setConfig:(config)=>electron_1.ipcRenderer.invoke('ag-tr:config-set',config),clearCache:()=>electron_1.ipcRenderer.invoke('ag-tr:cache-clear'),testConfig:(config)=>electron_1.ipcRenderer.invoke('ag-tr:test',config)});}catch(_e){}\n'__AG_PLUGIN_TR_BRIDGE_END__';\n";
+                filePatches["dist/preload.js"] = filePatches["dist/preload.js"] + "\n'__AG_PLUGIN_TR_BRIDGE_START__';\ntry{electron_1.contextBridge.exposeInMainWorld('__agTrBridge',{translate:(texts,force,cacheOnly)=>electron_1.ipcRenderer.invoke('ag-tr:translate',{texts,force:Boolean(force),cacheOnly:Boolean(cacheOnly)}),translateAppFrame:(opts)=>electron_1.ipcRenderer.invoke('ag-tr:translate-app-frame',opts),setAppFrameMode:(opts)=>electron_1.ipcRenderer.invoke('ag-tr:set-app-frame-mode',opts),getConfig:()=>electron_1.ipcRenderer.invoke('ag-tr:config-get'),setConfig:(config)=>electron_1.ipcRenderer.invoke('ag-tr:config-set',config),clearCache:()=>electron_1.ipcRenderer.invoke('ag-tr:cache-clear'),testConfig:(config)=>electron_1.ipcRenderer.invoke('ag-tr:test',config)});}catch(_e){}\n'__AG_PLUGIN_TR_BRIDGE_END__';\n";
             }
             console.log(`[修改] 插件详情页按需翻译模块注入成功！`);
         } catch (trErr) {
@@ -9447,6 +9450,7 @@ function main() {
                 } else {
                     const exeCandidates = [
                         path.join(installDir, 'antigravity'),
+                        path.join(installDir, 'antigravity-app'),
                         path.join(installDir, 'Antigravity'),
                         path.join(installDir, 'bin', 'antigravity'),
                     ];
@@ -9461,7 +9465,7 @@ function main() {
                     }
                     if (!launched) {
                         try {
-                            const whichOut = child_process.execSync('command -v antigravity 2>/dev/null || which antigravity 2>/dev/null || command -v Antigravity 2>/dev/null || which Antigravity 2>/dev/null || command -v agy 2>/dev/null || which agy 2>/dev/null', { encoding: 'utf-8' }).trim();
+                            const whichOut = child_process.execSync('command -v antigravity 2>/dev/null || which antigravity 2>/dev/null || command -v antigravity-app 2>/dev/null || which antigravity-app 2>/dev/null || command -v Antigravity 2>/dev/null || which Antigravity 2>/dev/null || command -v agy 2>/dev/null || which agy 2>/dev/null', { encoding: 'utf-8' }).trim();
                             if (whichOut) {
                                 const child = child_process.spawn(whichOut, [], { detached: true, stdio: 'ignore' });
                                 child.unref();

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v2.41.1-2563eb?style=flat-square&labelColor=1e293b" alt="Version v2.41.1" />&nbsp;<img src="https://img.shields.io/badge/Antigravity-v2.41.1-0d9488?style=flat-square&labelColor=1e293b" alt="Target Antigravity v2.41.1" />&nbsp;<img src="https://img.shields.io/badge/Updated-2026--12--16-0284c7?style=flat-square&labelColor=1e293b" alt="Updated 2026-12-16" /><br />
+  <img src="https://img.shields.io/badge/Version-v2.42.0-2563eb?style=flat-square&labelColor=1e293b" alt="Version v2.42.0" />&nbsp;<img src="https://img.shields.io/badge/Antigravity-v2.42.0-0d9488?style=flat-square&labelColor=1e293b" alt="Target Antigravity v2.42.0" />&nbsp;<img src="https://img.shields.io/badge/Updated-2026--12--18-0284c7?style=flat-square&labelColor=1e293b" alt="Updated 2026-12-18" /><br />
   <img src="https://img.shields.io/badge/Node.js-原生标准库-15803d?style=flat-square&logo=nodedotjs&logoColor=22c55e&labelColor=1e293b" alt="Node.js Native" />&nbsp;<img src="https://img.shields.io/badge/Platform-Win%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square&labelColor=1e293b" alt="Cross Platform" />&nbsp;<img src="https://img.shields.io/badge/License-MIT-6366f1?style=flat-square&labelColor=1e293b" alt="MIT License" />
 </p>
 

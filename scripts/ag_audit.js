@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const https = require('https');
+const http = require('http');
 const childProcess = require('child_process');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
@@ -650,13 +651,14 @@ function discoverLanguageServers() {
 
 function localHttpsRequest(port, reqPath, options = {}) {
   return new Promise((resolve, reject) => {
-    const req = https.request(
+    const mod = options.protocol === 'http' ? http : https;
+    const req = mod.request(
       {
         host: '127.0.0.1',
         port,
         path: reqPath,
         method: options.method || 'GET',
-        rejectUnauthorized: false,
+        ...(mod === https ? { rejectUnauthorized: false } : {}),
         timeout: options.timeout || 5000,
         headers: options.headers || {}
       },
@@ -690,24 +692,28 @@ async function connectLiveRuntime(options = {}) {
   }
 
   if (options.port && !isNaN(options.port)) {
-    try {
-      const res = await localHttpsRequest(options.port, '/main.js', { timeout: 2500 });
-      if (looksLikeJavaScriptBundle(res)) {
-        return { pid: 0, port: options.port, mainJs: res.body };
-      }
-    } catch (e) {}
+    for (const protocol of ['https', 'http']) {
+      try {
+        const res = await localHttpsRequest(options.port, '/main.js', { timeout: 2500, protocol });
+        if (looksLikeJavaScriptBundle(res)) {
+          return { pid: 0, port: options.port, mainJs: res.body };
+        }
+      } catch (e) {}
+    }
     return null;
   }
 
   const servers = discoverLanguageServers();
   for (const srv of servers) {
     for (const port of srv.ports) {
-      try {
-        const res = await localHttpsRequest(port, '/main.js', { timeout: 2500 });
-        if (looksLikeJavaScriptBundle(res)) {
-          return { pid: srv.pid, port, mainJs: res.body };
-        }
-      } catch (e) {}
+      for (const protocol of ['https', 'http']) {
+        try {
+          const res = await localHttpsRequest(port, '/main.js', { timeout: 2500, protocol });
+          if (looksLikeJavaScriptBundle(res)) {
+            return { pid: srv.pid, port, mainJs: res.body };
+          }
+        } catch (e) {}
+      }
     }
   }
   return null;

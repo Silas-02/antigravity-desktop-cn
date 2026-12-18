@@ -5,6 +5,7 @@ const path = require('path');
 const os = require('os');
 const zlib = require('zlib');
 const https = require('https');
+const http = require('http');
 const crypto = require('crypto');
 const childProcess = require('child_process');
 
@@ -672,16 +673,17 @@ function discoverLocalLanguageServer() {
   }
 }
 
-function localLanguageServerPost(port, method, csrfToken, payloadObj, timeoutMs = 4000) {
+function localLanguageServerPost(port, method, csrfToken, payloadObj, timeoutMs = 4000, protocol = 'https') {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(payloadObj || {});
-    const req = https.request(
+    const mod = protocol === 'http' ? http : https;
+    const req = mod.request(
       {
         host: '127.0.0.1',
         port,
         path: `/exa.language_server_pb.LanguageServerService/${method}`,
         method: 'POST',
-        rejectUnauthorized: false,
+        ...(mod === https ? { rejectUnauthorized: false } : {}),
         timeout: timeoutMs,
         headers: {
           'content-type': 'application/json',
@@ -965,11 +967,11 @@ function fetchMcpCatalogViaEphemeralLs(lsBinPath, osName) {
       if (finished) return;
       logTail = (logTail + chunk.toString('utf8')).slice(-8192);
       if (startedQuery) return;
-      const m = logTail.match(/listening on \w+ port at (\d+) for HTTPS\b/i)
-        || logTail.match(/listening on \w+ port at (\d+) for HTTP(S)?\b/i);
+      const m = logTail.match(/listening on \w+ port at (\d+) for (HTTPS|HTTP)\b/i);
       if (!m) return;
       startedQuery = true;
       const port = Number(m[1]);
+      const protocol = m[2].toLowerCase();
 
       (async () => {
         let lastErr = '';
@@ -980,7 +982,8 @@ function fetchMcpCatalogViaEphemeralLs(lsBinPath, osName) {
               'GetAvailableCascadePlugins',
               csrfToken,
               { os: osName, searchQuery: '' },
-              10000
+              10000,
+              protocol
             );
             if (data && Array.isArray(data.plugins)) {
               finalize({ data, error: null });
@@ -1024,17 +1027,20 @@ async function auditMcpStore(dictsDir, mcpDictFile, options = {}) {
     const srv = discoverLocalLanguageServer();
     if (srv && srv.csrfToken && srv.ports.length > 0) {
       for (const port of srv.ports) {
-        try {
-          const data = await localLanguageServerPost(port, 'GetAvailableCascadePlugins', srv.csrfToken, {
-            os: osName,
-            searchQuery: ''
-          });
-          if (data && Array.isArray(data.plugins)) {
-            catalogData = data;
-            sourceMode = 'running-ls';
-            break;
-          }
-        } catch (e) {}
+        for (const protocol of ['https', 'http']) {
+          try {
+            const data = await localLanguageServerPost(port, 'GetAvailableCascadePlugins', srv.csrfToken, {
+              os: osName,
+              searchQuery: ''
+            }, 4000, protocol);
+            if (data && Array.isArray(data.plugins)) {
+              catalogData = data;
+              sourceMode = 'running-ls';
+              break;
+            }
+          } catch (e) {}
+        }
+        if (catalogData) break;
       }
     }
   }

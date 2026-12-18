@@ -284,7 +284,7 @@
   "Reopen Locally": "在本地重新打开",
   "Project Settings": "项目设置",
   "Open Settings": "打开设置",
-  "Manage Antigravity app settings.": "管理 Antigravity 应用设置.",
+  "Configure your interface layout, chat input, application behavior, and workspace defaults.": "配置您的界面布局、对话输入、应用行为和工作区默认值.",
   "Agent Settings": "智能体设置",
   "Agent Security Settings": "智能体安全设置",
   "Use theme to be imported with settings": "使用随设置导入的主题",
@@ -317,6 +317,7 @@
   "Input device for voice mode and dictation.": "用于语音模式和听写的输入设备.",
   "System default": "系统默认",
   "Voice": "声音",
+  "Configure voice mode and speech dictation preferences.": "配置语音模式和语音听写偏好设置.",
   "The voice used in Voice mode. Powered by Gemini Live.": "语音模式下使用的声音. 由 Gemini Live 提供支持.",
   "How loud Antigravity's voice is.": "Antigravity 的语音音量.",
   "Choose Antigravity's Voice": "选择 Antigravity 的声音",
@@ -328,6 +329,7 @@
   "Light and precise": "轻快精准",
   "Powered by Gemini Live · You can change this in Settings later.": "由 Gemini Live 提供支持 · 稍后可在设置中进行更改.",
   "Controls permissions for remote conversations.": "控制远程会话的权限.",
+  "Control what the agent can access and run without asking for approval.": "控制智能体在无需请求批准的情况下可以访问和运行的内容.",
   "Configure what the agent can do in local and remote conversations.": "配置智能体在本地和远程会话中可以执行的操作.",
   "Remote Agents Data": "远程智能体数据",
   "Delete All Remote Agents Data": "删除所有远程智能体数据",
@@ -367,5 +369,7 @@
   "Type to search settings": "输入以搜索设置",
   "Side Panel": "侧边面板",
   "Floating chat input": "悬浮聊天输入框",
-  "Show a floating input bar at the bottom when the side panel is maximized.": "当侧边面板最大化时，在底部显示悬浮输入栏."
+  "Show a floating input bar at the bottom when the side panel is maximized.": "当侧边面板最大化时，在底部显示悬浮输入栏.",
+  "Preferences": "偏好设置",
+  "Environments": "环境"
 }
