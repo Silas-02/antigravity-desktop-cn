@@ -1081,403 +1081,11 @@
         }
     }
 
-    const SCF_ORIGIN_RE = /^https:\/\/(?:[a-z0-9-]+\.)*scf\.usercontent\.goog(?:\/|$)/i;
-    const SCF_BLOB_RE = /^blob:https:\/\/(?:[a-z0-9-]+\.)*scf\.usercontent\.goog(?:\/|$)/i;
-
-    function sanitizeOriginForDiag(rawUrl) {
-        if (typeof rawUrl !== 'string' || !rawUrl) return 'empty';
-        if (rawUrl.startsWith('about:')) return rawUrl.slice(0, 24);
-        if (rawUrl.startsWith('blob:')) {
-            try {
-                const inner = new URL(rawUrl.slice(5));
-                return `blob:${inner.protocol}//${inner.host}`;
-            } catch {
-                return 'blob:opaque';
-            }
-        }
-        try {
-            const u = new URL(rawUrl);
-            return `${u.protocol}//${u.host}`;
-        } catch {
-            return 'unknown';
-        }
-    }
-
-    function collectSubframes(rootFrame) {
-        const out = [];
-        const seen = new Set();
-        function visit(frame, parentUrl) {
-            if (!frame || seen.has(frame)) return;
-            seen.add(frame);
-            const fu = typeof frame.url === 'string' ? frame.url : '';
-            if (frame !== rootFrame && !frame.isDestroyed?.() && !frame.detached) {
-                out.push({ frame, url: fu, parentUrl });
-            }
-            const children = Array.isArray(frame.framesInSubtree)
-                ? frame.framesInSubtree
-                : (Array.isArray(frame.frames) ? frame.frames : []);
-            for (const child of children) {
-                if (child && child !== frame) {
-                    visit(child, fu || parentUrl);
-                }
-            }
-        }
-        visit(rootFrame, '');
-        return out;
-    }
-
-    function isAllowedAppFrameUrl(url, isWebviewChild, expectedSrc, parentUrl) {
-        if (typeof url !== 'string' || !url) return false;
-        if (url.startsWith('agy-mcp-app://a-')) return true;
-        if (url.startsWith('plugin://')) return true;
-        if (SCF_ORIGIN_RE.test(url) || SCF_BLOB_RE.test(url)) return true;
-        if (typeof expectedSrc === 'string' && expectedSrc.startsWith('blob:') && url.startsWith('blob:')) return true;
-        if (!isWebviewChild && (url === 'about:srcdoc' || url === 'about:blank')) {
-            if (!expectedSrc || expectedSrc === 'about:srcdoc' || expectedSrc === 'about:blank') return true;
-            if (SCF_ORIGIN_RE.test(expectedSrc)) return true;
-            if (typeof parentUrl === 'string' && SCF_ORIGIN_RE.test(parentUrl)) return true;
-        }
-        return false;
-    }
-
-    function findTargetAppFrame(senderWebContents, frameSrc) {
-        if (!senderWebContents || senderWebContents.isDestroyed()) return { frame: null, diag: 'sender-destroyed' };
-        const expectedSrc = typeof frameSrc === 'string' ? frameSrc.trim() : '';
-        if (expectedSrc && /^https?:\/\//i.test(expectedSrc) && !SCF_ORIGIN_RE.test(expectedSrc)) {
-            return { frame: null, diag: `blocked:${sanitizeOriginForDiag(expectedSrc)}` };
-        }
-
-        let expectedOrigin = '';
-        if (SCF_ORIGIN_RE.test(expectedSrc)) {
-            try { expectedOrigin = new URL(expectedSrc).origin; } catch {}
-        }
-
-        const viewSegMatch = expectedSrc.match(/\/v\/([^/]+)\//);
-        const viewSeg = viewSegMatch ? `/v/${viewSegMatch[1]}/` : '';
-        const seenDiag = [];
-
-        // 1. 优先检索挂载在当前 Hub 下的 <webview> guest（如 agy-mcp-app://h-<id>/ -> 嵌套子帧 a-<id>/）
-        try {
-            const allWc = webContents.getAllWebContents();
-            const guests = allWc.filter((wc) => wc && wc !== senderWebContents && !wc.isDestroyed() && wc.hostWebContents === senderWebContents);
-            guests.sort((a, b) => {
-                const au = typeof a.getURL === 'function' ? a.getURL() : '';
-                const bu = typeof b.getURL === 'function' ? b.getURL() : '';
-                const aScore = expectedSrc && (au === expectedSrc || au.startsWith(expectedSrc)) ? 1 : 0;
-                const bScore = expectedSrc && (bu === expectedSrc || bu.startsWith(expectedSrc)) ? 1 : 0;
-                return bScore - aScore;
-            });
-            for (const guest of guests) {
-                const mainF = guest.mainFrame;
-                if (!mainF) continue;
-                const subs = collectSubframes(mainF);
-                let fallback = null;
-                for (const item of subs) {
-                    const fu = item.url;
-                    if (seenDiag.length < 6) seenDiag.push(`g:${sanitizeOriginForDiag(fu)}`);
-                    if (!isAllowedAppFrameUrl(fu, true, expectedSrc, item.parentUrl)) continue;
-                    if (viewSeg && fu.includes(viewSeg)) return { frame: item.frame, diag: '' };
-                    if (!fallback) fallback = item.frame;
-                }
-                if (fallback) return { frame: fallback, diag: '' };
-            }
-        } catch {}
-
-        // 2. 回退检索当前 Hub 主框架下的沙箱子帧（如 SafeContentFrame / scf.usercontent.goog / plugin://）
-        try {
-            const mainF = senderWebContents.mainFrame;
-            if (mainF) {
-                const subs = collectSubframes(mainF);
-                let fallback = null;
-                for (const item of subs) {
-                    const fu = item.url;
-                    if (seenDiag.length < 6) seenDiag.push(`h:${sanitizeOriginForDiag(fu)}`);
-                    if (!isAllowedAppFrameUrl(fu, false, expectedSrc, item.parentUrl)) continue;
-                    if (expectedSrc.startsWith('plugin://') && (fu === expectedSrc || fu.startsWith(expectedSrc))) {
-                        return { frame: item.frame, diag: '' };
-                    }
-                    if (expectedOrigin && (fu === expectedSrc || fu.startsWith(expectedOrigin) || fu.startsWith(`blob:${expectedOrigin}`))) {
-                        return { frame: item.frame, diag: '' };
-                    }
-                    if (!fallback) fallback = item.frame;
-                }
-                if (fallback) return { frame: fallback, diag: '' };
-            }
-        } catch {}
-
-        // 3. 若预期来源为 scf.usercontent.goog 或 agy-mcp-app://，检索所有活跃 WebContents
-        if (expectedOrigin || expectedSrc.startsWith('agy-mcp-app://')) {
-            try {
-                const allWc = webContents.getAllWebContents();
-                for (const wc of allWc) {
-                    if (!wc || wc === senderWebContents || wc.isDestroyed()) continue;
-                    const mainF = wc.mainFrame;
-                    if (!mainF) continue;
-                    const subs = collectSubframes(mainF);
-                    for (const item of subs) {
-                        const fu = item.url;
-                        if (seenDiag.length < 6) seenDiag.push(`w:${sanitizeOriginForDiag(fu)}`);
-                        if (expectedOrigin && (fu === expectedSrc || fu.startsWith(expectedOrigin) || fu.startsWith(`blob:${expectedOrigin}`))) {
-                            return { frame: item.frame, diag: '' };
-                        }
-                        if (viewSeg && fu.startsWith('agy-mcp-app://a-') && fu.includes(viewSeg)) {
-                            return { frame: item.frame, diag: '' };
-                        }
-                    }
-                }
-            } catch {}
-        }
-
-        const diag = `exp=${sanitizeOriginForDiag(expectedSrc)};seen=${seenDiag.join(',') || 'none'}`;
-        return { frame: null, diag };
-    }
-
-    function buildAppFrameExtractScript(force) {
-        const fn = function (forceFlag) {
-            try {
-                if (!document || !document.body) return { items: [], existingCount: 0 };
-                const STYLE_ID = 'ag-tr-app-frame-style';
-                if (!document.getElementById(STYLE_ID)) {
-                    const style = document.createElement('style');
-                    style.id = STYLE_ID;
-                    style.textContent =
-                        '.ag-tr-bilingual{display:block;margin-top:3px;font-size:0.93em;line-height:1.5;opacity:0.92;white-space:normal;}' +
-                        '.ag-tr-inline-el>.ag-tr-bilingual{display:inline;margin-top:0;margin-left:6px;}' +
-                        '.ag-tr-orig-only>.ag-tr-bilingual{display:none !important;}' +
-                        '.ag-tr-hide-orig{font-size:0 !important;line-height:0 !important;}' +
-                        '.ag-tr-hide-orig>*:not(.ag-tr-bilingual):not(svg){display:none !important;}' +
-                        '.ag-tr-hide-orig>.ag-tr-bilingual{display:block !important;margin-top:0 !important;font-size:var(--ag-tr-fs,13px) !important;line-height:1.5 !important;opacity:1 !important;}' +
-                        '.ag-tr-hide-orig.ag-tr-inline-el>.ag-tr-bilingual{display:inline !important;margin-left:0 !important;}';
-                    (document.head || document.documentElement).appendChild(style);
-                }
-
-                if (!window.__agTrAppObserverInstalled && typeof MutationObserver === 'function') {
-                    window.__agTrAppObserverInstalled = true;
-                    window.__agTrAppDirty = false;
-                    const appObs = new MutationObserver((muts) => {
-                        for (const m of muts) {
-                            const t = m.target;
-                            if (t && t.nodeType === 1) {
-                                if (t.id === STYLE_ID || (t.closest && t.closest('.ag-tr-bilingual,[data-ag-localization-skip]'))) {
-                                    continue;
-                                }
-                            }
-                            window.__agTrAppDirty = true;
-                            return;
-                        }
-                    });
-                    appObs.observe(document.body, { childList: true, subtree: true, characterData: true });
-                }
-                window.__agTrAppDirty = false;
-
-                window.__agTrAppNextId = window.__agTrAppNextId || 0;
-                const LEAF_CHILD_SEL = 'h1,h2,h3,h4,h5,h6,p,li,div,ul,ol,table,section,article,header,footer,nav,form,button,a';
-                const SKIP_ANCESTOR_SEL = 'pre,code,kbd,samp,script,style,svg,input,textarea,select,option,optgroup,datalist,[role="combobox"],[role="listbox"],[role="option"],[role="menu"],[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[aria-haspopup="listbox"],[aria-haspopup="menu"],[aria-haspopup="true"],[data-slot="select-trigger"],[data-radix-select-trigger],.ag-tr-bilingual,[data-ag-localization-skip]';
-                const candidates = document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,label,button,a,td,th,dt,dd,figcaption,summary,span,div');
-                const items = [];
-                let existingCount = 0;
-
-                for (const el of candidates) {
-                    if (items.length >= 120) break;
-                    if (!el || !el.isConnected) continue;
-                    if (el.closest(SKIP_ANCESTOR_SEL)) continue;
-                    if (el.querySelector(LEAF_CHILD_SEL)) continue;
-                    const rect = el.getBoundingClientRect();
-                    if (rect.width <= 0 || rect.height <= 0) continue;
-
-                    let raw = '';
-                    for (const node of el.childNodes) {
-                        if (node.nodeType === 3) {
-                            raw += node.nodeValue || '';
-                        } else if (node.nodeType === 1 && !node.classList.contains('ag-tr-bilingual') && !node.hasAttribute('data-ag-localization-skip') && node.tagName !== 'SVG') {
-                            raw += node.textContent || '';
-                        }
-                    }
-                    const trimmed = raw.replace(/\s+/g, ' ').trim();
-                    if (trimmed.length < 3) continue;
-                    const ascii = (trimmed.match(/[A-Za-z]/g) || []).length;
-                    if (ascii < 2) continue;
-                    const cjk = (trimmed.match(/[\u4e00-\u9fff]/g) || []).length;
-                    if (cjk > 0 && cjk / Math.max(1, trimmed.length) > 0.35) continue;
-                    if (/^https?:\/\/\S+$/i.test(trimmed)) continue;
-                    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(trimmed)) continue;
-                    if (/^[a-z0-9]+(?:[-_][a-z0-9]+)+$/i.test(trimmed) && /\d/.test(trimmed)) continue;
-                    if (/^[./~\\]?[\w.-]+(?:\/[\w.-]+)+$/i.test(trimmed)) continue;
-                    if (/^v?\d+\.\d+(?:\.\d+)?(?:-[\w.]+)?$/i.test(trimmed)) continue;
-
-                    const hasSpan = Boolean(el.querySelector(':scope > .ag-tr-bilingual'));
-                    if (!forceFlag && el.dataset.agTrId && el.dataset.agTrSrc === trimmed && hasSpan) {
-                        existingCount++;
-                        continue;
-                    }
-                    if (!el.dataset.agTrId) {
-                        el.dataset.agTrId = String(++window.__agTrAppNextId);
-                    }
-                    el.dataset.agTrSrc = trimmed;
-                    items.push({ id: el.dataset.agTrId, text: trimmed });
-                }
-                return { items, existingCount };
-            } catch {
-                return { items: [], existingCount: 0 };
-            }
-        };
-        return `(${fn.toString()})(${JSON.stringify(Boolean(force))})`;
-    }
-
-    function buildAppFrameApplyScript(entries, mode) {
-        const fn = function (list, viewMode) {
-            try {
-                let applied = 0;
-                const INLINE_TAGS = { BUTTON: 1, A: 1, SPAN: 1, LABEL: 1 };
-                for (const item of list) {
-                    if (!item || !item.id || typeof item.zh !== 'string' || !item.zh.trim()) continue;
-                    const el = document.querySelector(`[data-ag-tr-id="${item.id}"]`);
-                    if (!el) continue;
-                    let span = el.querySelector(':scope > .ag-tr-bilingual');
-                    if (!span) {
-                        span = document.createElement('span');
-                        span.className = 'ag-tr-bilingual';
-                        span.setAttribute('data-ag-localization-skip', 'true');
-                        el.appendChild(span);
-                    }
-                    span.textContent = item.zh;
-                    if (INLINE_TAGS[el.tagName]) {
-                        el.classList.add('ag-tr-inline-el');
-                    }
-                    applied++;
-                }
-
-                const allEls = document.querySelectorAll('[data-ag-tr-id]');
-                let total = 0;
-                for (const el of allEls) {
-                    if (!el.querySelector(':scope > .ag-tr-bilingual')) continue;
-                    total++;
-                    if (viewMode === 'chinese') {
-                        if (!el.style.getPropertyValue('--ag-tr-fs')) {
-                            try {
-                                const fs = getComputedStyle(el).fontSize;
-                                if (fs && fs !== '0px') el.style.setProperty('--ag-tr-fs', fs);
-                            } catch {}
-                        }
-                        el.classList.remove('ag-tr-orig-only');
-                        el.classList.add('ag-tr-hide-orig');
-                    } else if (viewMode === 'original') {
-                        el.classList.remove('ag-tr-hide-orig');
-                        el.classList.add('ag-tr-orig-only');
-                    } else {
-                        el.classList.remove('ag-tr-hide-orig');
-                        el.classList.remove('ag-tr-orig-only');
-                    }
-                }
-                return { applied, total };
-            } catch {
-                return { applied: 0, total: 0 };
-            }
-        };
-        return `(${fn.toString()})(${JSON.stringify(Array.isArray(entries) ? entries : [])}, ${JSON.stringify(mode || 'chinese')})`;
-    }
-
     ipcMain.handle('ag-tr:translate', async (event, payload) => {
         if (!isAuthorizedEvent(event)) return { ok: false, error: 'Unauthorized origin' };
         const req = payload && typeof payload === 'object' ? payload : {};
         const rawTexts = Array.isArray(req.texts) ? req.texts : [];
         return translateTextsWithCache(rawTexts, Boolean(req.force), Boolean(req.cacheOnly));
-    });
-
-    ipcMain.handle('ag-tr:translate-app-frame', async (event, payload) => {
-        if (!isAuthorizedEvent(event)) return { ok: false, error: 'Unauthorized origin' };
-        const req = payload && typeof payload === 'object' ? payload : {};
-        const autoSync = Boolean(req.autoSync);
-        const cacheOnly = Boolean(req.cacheOnly);
-        const { frame, diag } = findTargetAppFrame(event.sender, req.src);
-        if (!frame) {
-            if (autoSync || cacheOnly) {
-                return { ok: true, skipped: true, hasRendered: false, cacheSize: cacheMap.size };
-            }
-            return { ok: false, error: `未检测到可翻译的隔离应用框架（仅支持本地/沙箱 MCP 应用）。[${diag}]` };
-        }
-        try {
-            if (autoSync) {
-                const probe = await frame.executeJavaScript('(() => ({ installed: Boolean(window.__agTrAppObserverInstalled), dirty: Boolean(window.__agTrAppDirty) }))()', false);
-                if (probe && probe.installed && !probe.dirty) {
-                    return { ok: true, skipped: true, cacheSize: cacheMap.size };
-                }
-            }
-            const extracted = await frame.executeJavaScript(buildAppFrameExtractScript(Boolean(req.force)), false);
-            const items = extracted && Array.isArray(extracted.items) ? extracted.items : [];
-            const existingCount = extracted && typeof extracted.existingCount === 'number' ? extracted.existingCount : 0;
-            if (items.length === 0 && existingCount === 0) {
-                return {
-                    ok: true,
-                    translatedCount: 0,
-                    existingCount: 0,
-                    hasRendered: false,
-                    cacheSize: cacheMap.size,
-                };
-            }
-            const entries = [];
-            let lastCacheSize = cacheMap.size;
-
-            for (let i = 0; i < items.length; i += 20) {
-                const slice = items.slice(i, i + 20);
-                const res = await translateTextsWithCache(slice.map((it) => it.text), Boolean(req.force), cacheOnly);
-                if (!res || !res.ok) {
-                    return {
-                        ok: false,
-                        errorCode: res && res.errorCode ? res.errorCode : 'TRANSLATE_ERROR',
-                        error: (res && res.error) || '翻译请求失败',
-                        cacheSize: res && typeof res.cacheSize === 'number' ? res.cacheSize : cacheMap.size,
-                    };
-                }
-                const translations = Array.isArray(res.translations) ? res.translations : [];
-                for (let j = 0; j < slice.length; j++) {
-                    if (typeof translations[j] === 'string' && translations[j].trim()) {
-                        entries.push({ id: slice[j].id, zh: translations[j] });
-                    }
-                }
-                if (typeof res.cacheSize === 'number') lastCacheSize = res.cacheSize;
-            }
-
-            if (cacheOnly && entries.length === 0 && existingCount === 0) {
-                return {
-                    ok: true,
-                    translatedCount: 0,
-                    existingCount: 0,
-                    hasRendered: false,
-                    cacheSize: lastCacheSize,
-                };
-            }
-
-            const mode = req.mode === 'bilingual' || req.mode === 'original' ? req.mode : 'chinese';
-            const applyRes = await frame.executeJavaScript(buildAppFrameApplyScript(entries, mode), false);
-            const total = applyRes && typeof applyRes.total === 'number' ? applyRes.total : entries.length + existingCount;
-            return {
-                ok: true,
-                translatedCount: entries.length,
-                existingCount,
-                hasRendered: total > 0,
-                cacheSize: lastCacheSize,
-            };
-        } catch (err) {
-            return {
-                ok: false,
-                error: err && err.message ? err.message : '应用框架翻译失败',
-            };
-        }
-    });
-
-    ipcMain.handle('ag-tr:set-app-frame-mode', async (event, payload) => {
-        if (!isAuthorizedEvent(event)) return { ok: false, error: 'Unauthorized origin' };
-        const req = payload && typeof payload === 'object' ? payload : {};
-        const { frame } = findTargetAppFrame(event.sender, req.src);
-        if (!frame) return { ok: false, error: 'No matching app frame' };
-        try {
-            const mode = req.mode === 'bilingual' || req.mode === 'original' ? req.mode : 'chinese';
-            await frame.executeJavaScript(buildAppFrameApplyScript([], mode), false);
-            return { ok: true };
-        } catch (err) {
-            return { ok: false, error: err && err.message ? err.message : '切换视图模式失败' };
-        }
     });
 
     // -------------------------------------------------------------------------
@@ -1588,9 +1196,6 @@
         let cachedDarkTheme = true;
         let lastThemeCheckAt = 0;
         const wiredContainers = new WeakSet();
-        const wiredAppFrames = new WeakSet();
-        let appSyncTimer = null;
-        let appSyncInFlight = false;
         let panelMutated = false;
 
         function loadSavedToolbarPos() {
@@ -2028,7 +1633,6 @@
                     progressTotal: 0,
                     viewMode: cachedConfig.displayMode || 'chinese',
                     generationId: 0,
-                    hasAppRendered: false,
                     userRevertedToOriginal: false,
                     cacheChecked: false,
                     cacheOnlyRestored: false,
@@ -2073,37 +1677,6 @@
             return null;
         }
 
-        const SCF_ORIGIN_RE = /^https:\/\/(?:[a-z0-9-]+\.)*scf\.usercontent\.goog(?:\/|$)/i;
-
-        function isMcpAppView(el) {
-            if (!el || el.nodeType !== 1 || !el.getAttribute) return false;
-            if (el.getAttribute('data-testid') === 'mcp-app-view') return true;
-            if (el.tagName === 'IFRAME') {
-                const src = (el.getAttribute('src') || '').trim();
-                if (SCF_ORIGIN_RE.test(src)) return true;
-            }
-            return false;
-        }
-
-        function findVisibleMcpAppView() {
-            if (document.getElementsByTagName('iframe').length === 0 && document.getElementsByTagName('webview').length === 0) {
-                return null;
-            }
-            const views = document.querySelectorAll('[data-testid="mcp-app-view"], iframe[src*="scf.usercontent.goog"]');
-            for (const el of views) {
-                if (!el || !el.isConnected) continue;
-                if (el.closest('[data-testid="user-input-step"], [data-testid="agent-message"], [data-testid="agent-response"], [data-bubble-side="agent"]')) {
-                    continue;
-                }
-                const src = (el.getAttribute && el.getAttribute('src')) || '';
-                if (/^https?:\/\//i.test(src.trim()) && !SCF_ORIGIN_RE.test(src.trim())) continue;
-                if (!isContainerVisible(el)) continue;
-                const rect = el.getBoundingClientRect();
-                if (rect.width >= 240 && rect.height >= 160) return el;
-            }
-            return null;
-        }
-
         function findVisibleTabpanel() {
             const settingsScroller = document.querySelector('[data-testid="settings-main-scroller"]');
             if (settingsScroller && settingsScroller.offsetParent !== null) {
@@ -2117,9 +1690,7 @@
             if (panel && isContainerVisible(panel)) {
                 return panel;
             }
-            const standalone = findStandaloneSkillDetail();
-            if (standalone) return standalone;
-            return findVisibleMcpAppView();
+            return findStandaloneSkillDetail();
         }
 
         function isElementVisible(el, rootContainer) {
@@ -2296,15 +1867,6 @@
 
         function applyViewModeToPanel(panel, viewMode) {
             if (!panel) return;
-            if (isMcpAppView(panel)) {
-                if (window.__agTrBridge && typeof window.__agTrBridge.setAppFrameMode === 'function') {
-                    void window.__agTrBridge.setAppFrameMode({
-                        src: panel.getAttribute('src') || '',
-                        mode: viewMode,
-                    }).catch(() => {});
-                }
-                return;
-            }
             const spans = panel.querySelectorAll(`.${BILINGUAL_CLASS}`);
             for (const span of spans) {
                 const blockEl = span.parentElement;
@@ -2363,82 +1925,6 @@
             }
         }
 
-        function stopAppAutoSync() {
-            if (appSyncTimer) {
-                clearInterval(appSyncTimer);
-                appSyncTimer = null;
-            }
-        }
-
-        async function runAppAutoSync(panel, bypassDirtyCheck) {
-            if (!panel || !panel.isConnected || !isMcpAppView(panel) || appSyncInFlight) return;
-            const st = getPanelState(panel);
-            if (!st.active || st.translating || st.viewMode === 'original' || st.userRevertedToOriginal) return;
-            if (!window.__agTrBridge || typeof window.__agTrBridge.translateAppFrame !== 'function') return;
-
-            appSyncInFlight = true;
-            try {
-                const res = await window.__agTrBridge.translateAppFrame({
-                    src: panel.getAttribute('src') || '',
-                    mode: st.viewMode,
-                    autoSync: !bypassDirtyCheck,
-                    force: false,
-                });
-                if (!res || res.skipped || !panel.isConnected) return;
-                if (res.ok && res.hasRendered) {
-                    st.hasAppRendered = true;
-                    if (typeof res.cacheSize === 'number') cachedSize = res.cacheSize;
-                    renderToolbar();
-                }
-            } catch {} finally {
-                appSyncInFlight = false;
-            }
-        }
-
-        function wireAppFrameLoad(panel) {
-            if (!panel || !isMcpAppView(panel) || wiredAppFrames.has(panel)) return;
-            wiredAppFrames.add(panel);
-            const onLoad = () => {
-                if (!panel.isConnected) return;
-                const st = getPanelState(panel);
-                if (st.active && st.viewMode !== 'original' && !st.userRevertedToOriginal) {
-                    setTimeout(() => { void runAppAutoSync(panel, true); }, 180);
-                } else if (!st.active && !st.userRevertedToOriginal) {
-                    st.cacheChecked = false;
-                    setTimeout(() => { void tryRestoreFromCache(panel); }, 180);
-                }
-            };
-            panel.addEventListener('load', onLoad);
-            panel.addEventListener('did-finish-load', onLoad);
-        }
-
-        function ensureAppAutoSync(panel) {
-            if (!panel || !panel.isConnected || !isMcpAppView(panel)) {
-                stopAppAutoSync();
-                return;
-            }
-            wireAppFrameLoad(panel);
-            const st = getPanelState(panel);
-            if (!st.active || st.translating || st.viewMode === 'original' || st.userRevertedToOriginal) {
-                stopAppAutoSync();
-                return;
-            }
-            if (!appSyncTimer) {
-                appSyncTimer = setInterval(() => {
-                    if (!activePanel || !activePanel.isConnected || !isMcpAppView(activePanel)) {
-                        stopAppAutoSync();
-                        return;
-                    }
-                    const curSt = getPanelState(activePanel);
-                    if (!curSt.active || curSt.translating || curSt.viewMode === 'original' || curSt.userRevertedToOriginal) {
-                        stopAppAutoSync();
-                        return;
-                    }
-                    void runAppAutoSync(activePanel, false);
-                }, 900);
-            }
-        }
-
         async function tryRestoreFromCache(panel) {
             if (!panel || !panel.isConnected) return;
             const st = getPanelState(panel);
@@ -2446,32 +1932,6 @@
             const defaultMode = cachedConfig.displayMode || 'chinese';
             if (defaultMode === 'original') {
                 st.cacheChecked = true;
-                return;
-            }
-
-            if (isMcpAppView(panel)) {
-                if (!window.__agTrBridge || typeof window.__agTrBridge.translateAppFrame !== 'function') return;
-                st.cacheChecked = true;
-                wireAppFrameLoad(panel);
-                try {
-                    const res = await window.__agTrBridge.translateAppFrame({
-                        src: panel.getAttribute('src') || '',
-                        mode: defaultMode,
-                        cacheOnly: true,
-                    });
-                    if (!panel.isConnected || st.active || st.userRevertedToOriginal) return;
-                    if (res && res.ok && res.hasRendered) {
-                        st.hasAppRendered = true;
-                        st.active = true;
-                        st.viewMode = defaultMode;
-                        if (typeof res.cacheSize === 'number') cachedSize = res.cacheSize;
-                        ensureAppAutoSync(panel);
-                        renderToolbar();
-                    } else if (res && res.ok && res.translatedCount === 0 && res.existingCount === 0) {
-                        // Frame may still be loading its initial content; allow one retry on load event
-                        st.cacheChecked = false;
-                    }
-                } catch {}
                 return;
             }
 
@@ -2527,52 +1987,6 @@
             }
             activeErrorText = '';
             activeErrorNeedsConfig = false;
-
-            if (isMcpAppView(panel)) {
-                if (!window.__agTrBridge || typeof window.__agTrBridge.translateAppFrame !== 'function') {
-                    st.translating = false;
-                    renderToolbar();
-                    return;
-                }
-                st.translating = true;
-                st.progressDone = 0;
-                st.progressTotal = 1;
-                renderToolbar();
-
-                try {
-                    const res = await window.__agTrBridge.translateAppFrame({
-                        src: panel.getAttribute('src') || '',
-                        mode: st.viewMode,
-                        force: Boolean(forceRetranslate),
-                    });
-                    if (globalGeneration !== myGen || st.generationId !== myGen || !panel.isConnected) {
-                        return;
-                    }
-                    if (!res || !res.ok) {
-                        if (!st.hasAppRendered) st.active = false;
-                        activeErrorText = (res && res.error) || '翻译失败，请稍后重试。';
-                        activeErrorNeedsConfig = Boolean(res && (res.errorCode === 'FREE_LIMITED' || res.errorCode === 'MISSING_KEY' || res.errorCode === 'MISSING_MODEL' || res.errorCode === 'INVALID_CONFIG'));
-                        st.translating = false;
-                        renderToolbar();
-                        return;
-                    }
-                    st.hasAppRendered = Boolean(res.hasRendered);
-                    if (typeof res.cacheSize === 'number') cachedSize = res.cacheSize;
-                    st.progressDone = 1;
-                    st.translating = false;
-                    ensureAppAutoSync(panel);
-                    renderToolbar();
-                } catch (err) {
-                    if (globalGeneration !== myGen || st.generationId !== myGen || !panel.isConnected) {
-                        return;
-                    }
-                    if (!st.hasAppRendered) st.active = false;
-                    activeErrorText = (err && err.message) || '翻译请求异常，请稍后重试。';
-                    st.translating = false;
-                    renderToolbar();
-                }
-                return;
-            }
 
             const targets = collectTranslatableBlocks(panel);
             const pending = [];
@@ -3068,7 +2482,7 @@
             ensureToolbarHost();
 
             const st = getPanelState(panel);
-            const hasRendered = isMcpAppView(panel) ? Boolean(st.hasAppRendered) : (panel.querySelector(`.${BILINGUAL_CLASS}`) !== null);
+            const hasRendered = panel.querySelector(`.${BILINGUAL_CLASS}`) !== null;
             const sig = [
                 st.translating ? '1' : '0',
                 st.progressDone,
@@ -3121,7 +2535,7 @@
             } else if (!st.active && !hasRendered) {
                 const trBtn = document.createElement('button');
                 trBtn.className = 'primary';
-                trBtn.title = isMcpAppView(panel) ? '翻译当前应用页面' : '翻译当前插件详情';
+                trBtn.title = '翻译当前插件详情';
                 const g = document.createElement('span');
                 g.className = 'tr-glyph';
                 g.textContent = '译';
@@ -3155,7 +2569,6 @@
                         } else {
                             st.active = false;
                             st.userRevertedToOriginal = true;
-                            stopAppAutoSync();
                             applyViewModeToPanel(panel, 'original');
                             renderToolbar();
                         }
@@ -4441,17 +3854,6 @@
                 currentTabLabelledBy = panel ? (panel.getAttribute('aria-labelledby') || '') : '';
                 activeErrorText = '';
                 activeErrorNeedsConfig = false;
-                if (panel && isMcpAppView(panel)) {
-                    wireAppFrameLoad(panel);
-                    const appSt = getPanelState(panel);
-                    if (appSt.active && appSt.viewMode !== 'original' && !appSt.userRevertedToOriginal) {
-                        ensureAppAutoSync(panel);
-                    } else {
-                        stopAppAutoSync();
-                    }
-                } else {
-                    stopAppAutoSync();
-                }
                 if (panel && panel.getAttribute && panel.getAttribute('data-testid') === 'doc-row-modal') {
                     const bgTab = document.getElementById('plugin-detail-tabpanel');
                     const bgSt = bgTab ? panelStateMap.get(bgTab) : null;
@@ -4472,12 +3874,6 @@
                 const st = getPanelState(panel);
                 if (!st.active && !st.cacheChecked && !st.userRevertedToOriginal) {
                     void tryRestoreFromCache(panel);
-                } else if (isMcpAppView(panel)) {
-                    if (st.active && !st.translating && st.viewMode !== 'original' && !st.userRevertedToOriginal) {
-                        ensureAppAutoSync(panel);
-                    } else {
-                        stopAppAutoSync();
-                    }
                 } else {
                     const nextAttr = panel.getAttribute('aria-labelledby') || '';
                     if (nextAttr !== currentTabLabelledBy) {
@@ -4498,8 +3894,6 @@
                     }
                 }
                 panelMutated = false;
-            } else {
-                stopAppAutoSync();
             }
             syncSettingsIntegration();
             renderToolbar();

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v2.42.0-2563eb?style=flat-square&labelColor=1e293b" alt="Version v2.42.0" />&nbsp;<img src="https://img.shields.io/badge/Antigravity-v2.42.0-0d9488?style=flat-square&labelColor=1e293b" alt="Target Antigravity v2.42.0" />&nbsp;<img src="https://img.shields.io/badge/Updated-2026--12--18-0284c7?style=flat-square&labelColor=1e293b" alt="Updated 2026-12-18" /><br />
+  <img src="https://img.shields.io/badge/Version-v2.43.0-2563eb?style=flat-square&labelColor=1e293b" alt="Version v2.43.0" />&nbsp;<img src="https://img.shields.io/badge/Antigravity-v2.43.0-0d9488?style=flat-square&labelColor=1e293b" alt="Target Antigravity v2.43.0" />&nbsp;<img src="https://img.shields.io/badge/Updated-2026--12--23-0284c7?style=flat-square&labelColor=1e293b" alt="Updated 2026-12-23" /><br />
   <img src="https://img.shields.io/badge/Node.js-原生标准库-15803d?style=flat-square&logo=nodedotjs&logoColor=22c55e&labelColor=1e293b" alt="Node.js Native" />&nbsp;<img src="https://img.shields.io/badge/Platform-Win%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square&labelColor=1e293b" alt="Cross Platform" />&nbsp;<img src="https://img.shields.io/badge/License-MIT-6366f1?style=flat-square&labelColor=1e293b" alt="MIT License" />
 </p>
 
@@ -176,7 +176,7 @@
 - **📌 竖排贴边胶囊与三视图切换** — 插件详情页右侧提供基于 Shadow DOM 的可拖动悬浮胶囊（靠近右边缘自动贴边吸附），一键翻译后支持在 **仅中文**（默认）、**双语对照** 与 **原文** 间瞬时切换；完整覆盖概览正文、技能列表行、`SKILL.md` 详情弹窗与独立技能页，绝不破坏 React 原生节点或链接交互。
 - **🎛️ 原生融合设置页** — 在 **应用设置 → 模型** 下方原生嵌入 **「插件翻译」** 设置页，采用官方同款弹出下拉菜单与 **5 个快捷模板**（`DeepSeek`、`通义千问`、`Gemini Flash`、`OpenAI 兼容`、`Ollama`），免记忆模型 ID。
 - **⚡ 多引擎接入与并发提速** — 默认开箱使用**免费多源自动降级**（Google 免费端点 → MyMemory 公共 API），亦支持接入 OpenAI 兼容接口（先填入地址与密钥再测试连接并拉取模型列表，按最新版本自动优选低延迟非推理模型，确认后解锁保存）、Google Gemini 与本地 Ollama；采用小批并发与渐进式局部上屏策略，首屏译文即刻呈现。
-- **🔐 密钥链加密与本地缓存** — API Key 在主进程优先调用 Electron `safeStorage`（系统密钥链 / DPAPI）加密保存（无密钥链环境降级为 `0600` 仅当前用户可读权限），绝不向渲染层回传明文；配置与 SHA-256 持久化译文缓存统一保存在 `~/.gemini/antigravity/ag-plugin-translator-*.json`，升级汉化包不丢失。
+- **🔐 密钥链加密与本地缓存秒开** — API Key 在主进程优先调用 Electron `safeStorage`（系统密钥链 / DPAPI）加密保存（无密钥链环境降级为 `0600` 仅当前用户可读权限），绝不向渲染层回传明文；配置与 SHA-256 持久化译文缓存统一保存在 `~/.gemini/antigravity/ag-plugin-translator-*.json`，再次打开已翻译详情页时优先从本地缓存秒开恢复，升级汉化包不丢失。
 
 ---
 
@@ -243,7 +243,7 @@ flowchart LR
 | `tray.js` | 汉化系统托盘与右键通知状态菜单 |
 | `updater.js` | 汉化固定的更新检查结果弹窗与原生菜单更新状态项 |
 | `wsl.js` / `provisionSplash.js` / `main.js` / `utils.js` / `subframeLocalizationPreload.js` | 汉化 WSL 引导遮罩与错误弹窗，并在 Hub `did-frame-finish-load` 时仅向 `plugin://` 扩展子框架安全注入动态翻译脚本 |
-| `ipcHandlers.js` | 汉化原生右键上下文菜单 |
+| `ipcHandlers.js` | 汉化原生右键上下文菜单（含内置浏览器图片右键菜单项） |
 | `contextMonitor.js` *(可选)* | 仅在显式启用 `--context-monitor` 后随 `app.asar` 打包并暴露只读 IPC 通道 `ag-ctx:metrics`，渲染上下文监控浮卡 |
 | `pluginTranslator.js` *(可选)* | 仅在显式启用 `--plugin-translator` 后随 `app.asar` 打包并暴露 `ag-tr:*` IPC 桥接，渲染详情页竖排胶囊与原生「插件翻译」设置页 |
 
@@ -312,7 +312,7 @@ sudo apt install -y nodejs
 
 - **Windows**：默认普通双击 `Windows-安装简体中文.bat` / `Windows-还原官方英文.bat`；仅当提示权限不足时右键选择 **“以管理员身份运行”**。
 - **macOS / Linux**：
-  - **权限自适应**：用户目录安装免提权；若检测到 Antigravity 安装在 `/Applications/` 或 `/opt/` 等系统目录，脚本会在执行前自动请求 `sudo` 提权（亦可直接运行 `sudo ./install.sh` 或 `sudo ./uninstall.sh`）。
+  - **权限自适应**：用户目录安装免提权；若检测到 Antigravity 安装在 `/Applications/` 或 `/opt/`（含官方 APT 包 `/opt/Antigravity` 及旧路径 `/opt/antigravity`）等系统目录，脚本会在执行前自动请求 `sudo` 提权（亦可直接运行 `sudo ./install.sh` 或 `sudo ./uninstall.sh`）。
   - **执行位自愈与环境保留**：脚本默认固化 `chmod +x`；若解压后丢失执行位会在运行时自动修复，并在 `sudo` 提权时自动向下保留 NVM / fnm / Volta / pnpm 等用户级 Node.js 路径。
 
 </details>
@@ -337,7 +337,8 @@ sudo apt install -y nodejs
 <details>
 <summary><strong>4. 官方客户端更新后汉化失效，或想切换已安装的可选增强模块？</strong></summary>
 
-- **官方版本升级**：客户端升级会覆盖 `app.asar`，重新运行一次对应平台的安装脚本即可立即恢复汉化（Windows 双击 `Windows-安装简体中文.bat`，macOS 双击 `macOS-安装简体中文.command` 或运行 `./install.sh`，Linux 运行 `./install.sh`）。
+- **官方版本升级**：客户端升级会覆盖 `app.asar`，重新运行一次对应平台的安装脚本即可立即恢复汉化（Windows 双击 `Windows-安装简体中文.bat`，macOS 双击 `macOS-安装简体中文.command` 或运行 `./install.sh`，Linux 运行 `./install.sh`；通过官方 APT 源安装 `antigravity-app` 的用户执行 `sudo apt upgrade` 后重跑 `sudo ./install.sh` 会自动刷新 `app.asar.bak`）。
+- **Linux APT 卸载提示**：若计划执行 `sudo apt remove antigravity-app` 卸载客户端，建议先运行 `sudo ./uninstall.sh` 还原并清理 `dpkg` 未追踪的 `app.asar.bak`。
 - **随时增删可选模块**：重新运行安装脚本并在模式选择中切换 <kbd>[1]</kbd>（纯汉化）、<kbd>[2]</kbd>（+上下文监控）、<kbd>[3]</kbd>（+插件详情翻译）或 <kbd>[4]</kbd>（全部开启），即可无损重装或清理对应模块。
 
 </details>

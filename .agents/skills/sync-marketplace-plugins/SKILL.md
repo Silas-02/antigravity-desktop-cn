@@ -12,7 +12,7 @@ description: >-
 
 ## 1. 权威数据源与插件市场架构
 
-官方 Antigravity 插件市场的唯一权威源头为 Google 云端动态下发的插件市场元数据清单，由两大官方专区构成，共涵盖 67+ 款官方认证插件：
+官方 Antigravity 插件市场的唯一权威源头为 Google 云端动态下发的插件市场元数据清单，由两大官方专区构成（插件数量随云端清单动态增减）：
 
 1. **Google 官方插件专区**（`antigravity-plugins-official`）：
    - 云端权威接口：`https://www.gstatic.com/antigravity/plugins/marketplace.json`
@@ -72,7 +72,7 @@ Google Workspace 协同办公专区插件具备**三层独立并存**的文案�
 5. **技能选择器安全展示绑定**：在 `localization_engine.js` 中的 `SKILL_PICKER_DISPLAY_ENTRIES` 为技能添加行上下文绑定的安全中文转换规则（如 `gcalendar` -> `Google 日历`，`gdocs` -> `Google 文档`）。
 
 ### 🟡 2. Google 官方平台套件与官方合作伙伴专区（精准轻量汉化）
-包含官方所有通用平台工具及 50+ 款合作伙伴套件。
+包含官方所有通用平台工具及全部合作伙伴套件。
 **严格限定仅收录**：
 1. **插件卡片一句话简介**（各插件在市场卡片列表展示的 `description`）。
 2. **官方建议提示词列表**（各插件配套的 `suggestedPrompts` 快速操作提示词）。
@@ -159,9 +159,9 @@ node .agents/skills/sync-marketplace-plugins/scripts/diff_marketplace_plugins.js
    - MCP 商店增量/变更写入或迁移至 `dicts/page_mcp_knowledge.json`；
    - 同一层级因版本升级发生变动的文案，执行原位替换并清理旧英文。
 3. 若涉及 Workspace 技能描述变更，同步更新 `localization_engine.js` 中的 `SKILL_PICKER_DISPLAY_ENTRIES`。
-4. 执行轻量字典校验：
+4. 执行字典静态质检（自动完成 JSON 合法性、跨分包重键、大小写冲突、1:1 半角标点对齐与孤立单字预警）：
    ```bash
-   node -e "require('fs').readdirSync('dicts').filter(f=>f.endsWith('.json')).forEach(f=>JSON.parse(require('fs').readFileSync('dicts/'+f,'utf8'))); console.log('Dicts valid!');"
+   node scripts/ag_audit.js dicts
    ```
 5. 再次运行比对脚本，验证插件市场与 MCP 商店均达到 100% 同步且无任何缺失、错位或重复：
    ```bash

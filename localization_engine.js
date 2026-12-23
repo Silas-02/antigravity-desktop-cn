@@ -3370,7 +3370,10 @@ function getModelUnavailableRetryTranslation(value) {
         if (lowerNorm.startsWith('your plan:') || normalized.startsWith('您的计划:')) {
             match = normalized.match(/^(?:Your plan|您的计划):\\s*(.+)$/i);
             if (match) {
-                return "您的计划: " + match[1].replace(/\\s*·\\s*Trial$/i, " · 试用版");
+                const hasTrial = /\\s*·\\s*Trial$/i.test(match[1]);
+                const basePlan = norm(match[1].replace(/\\s*·\\s*Trial$/i, ''));
+                const translatedPlan = map.has(basePlan) ? map.get(basePlan) : basePlan;
+                return "您的计划: " + translatedPlan + (hasTrial ? " · 试用版" : "");
             }
         }
 
@@ -3414,6 +3417,13 @@ function getModelUnavailableRetryTranslation(value) {
 
             match = normalized.match(/^(?:(?:\\[\\d+\\]|\\d+[.):]?)\\s+)?(?:Yes, save rule|是，保存规则)\\s*(?:for|用于)\\s*'(.+)'$/i);
             if (match) return "是，为 '" + match[1] + "' 保存规则";
+        }
+
+        if (lowerNorm.includes('is offline') && normalized.length <= 80) {
+            match = normalized.match(/^([A-Za-z0-9][A-Za-z0-9._-]*(?:\\s+[A-Za-z0-9._-]+){0,2})\\s+is\\s+offline(\\.)?$/i);
+            if (match && !/^(?:it|this|that|there|he|she|we|they|you|the|server|app|client|network|internet|device|machine|computer|service|connection)$/i.test(match[1])) {
+                return match[1] + (match[2] ? " 已离线." : " 已离线");
+            }
         }
 
         const firstChar = lowerNorm[0];
@@ -4151,6 +4161,42 @@ function getModelUnavailableRetryTranslation(value) {
                             changed = replaceTextNode(tn, " 页面") || changed;
                         } else if (/^Visit Legal Help to ask for content changes for legal reasons[.。]?$/i.test(valN)) {
                             changed = replaceTextNode(tn, "若出于法律原因需要申请更改内容，请访问法律帮助页面") || changed;
+                        }
+                    }
+                    if (changed) return true;
+                }
+            }
+            current = current.parentElement || (current.parentNode && current.parentNode.host);
+        }
+        return false;
+    }
+
+    function translateWorkforceIdentityNotice(element) {
+        if (!element) return false;
+
+        let current = element.nodeType === Node.TEXT_NODE ? element.parentElement : element;
+        for (let depth = 0; current && depth < 3; depth++) {
+            if (current === document.body || current === document.documentElement) break;
+            if (current.nodeType === Node.ELEMENT_NODE &&
+                current.tagName.toUpperCase() === 'P' &&
+                !isInBlockedZone(current)) {
+                const cText = getBoundedTextContent(current, 12, 260);
+                if (cText === null) break;
+                if (/(?:Use this option if your administrator has provided you with a Google Cloud|如果您的管理员向您提供了 Google Cloud)/i.test(cText) &&
+                    /(?:Workforce Identity Federation|员工身份联合)/i.test(cText)) {
+                    const textNodes = collectTextNodes(current).filter(tn => !isInBlockedZone(tn));
+                    if (textNodes.length === 0) return false;
+
+                    let changed = false;
+                    for (let i = 0; i < textNodes.length; i++) {
+                        const tn = textNodes[i];
+                        const valN = norm(tn.nodeValue || '');
+                        if (/^Use this option if your administrator has provided you with a Google Cloud$/i.test(valN)) {
+                            changed = replaceTextNode(tn, "如果您的管理员向您提供了 Google Cloud ") || changed;
+                        } else if (/^Workforce Identity Federation$/i.test(valN)) {
+                            changed = replaceTextNode(tn, "员工身份联合") || changed;
+                        } else if (/^URL$/i.test(valN)) {
+                            changed = replaceTextNode(tn, " URL，请使用此选项") || changed;
                         }
                     }
                     if (changed) return true;
@@ -5867,6 +5913,11 @@ function getModelUnavailableRetryTranslation(value) {
             /(?:to ask for content changes for legal reasons|出于法律原因)/i.test(rawText)) {
             translated = translateLegalHelpNotice(element) || translated;
         }
+        if (textLength <= 260 &&
+            (rawText.includes('Workforce Identity Federation') || rawText.includes('员工身份联合')) &&
+            /(?:Use this option if your administrator has provided you with a Google Cloud|如果您的管理员向您提供了 Google Cloud)/i.test(rawText)) {
+            translated = translateWorkforceIdentityNotice(element) || translated;
+        }
         if (textLength <= 8 && isSpan && /^OR$/i.test(rawText.trim())) {
             translated = translateBusinessSsoOrDivider(element) || translated;
         }
@@ -6431,24 +6482,42 @@ function getModelUnavailableRetryTranslation(value) {
             }
         }
 
-        if ((low0 === 119 || low0 === 105) && /^(?:when not in a project|in this project|in this workspace|in this conversation)$/i.test(currentText) && getPrev()) {
-            const previous = getPrev();
-            const previousText = getPrevText();
-            const isAllow = /^(?:Yes, and always allow|是，且始终允许)$/i.test(previousText);
-            const isSaveRule = /^(?:Yes, save rule|是，保存规则)$/i.test(previousText);
+        if ((c0 === 39 || low0 === 119 || low0 === 105) && /^'?\\s*(?:when not in a project|in this project|in this workspace|in this conversation)$/i.test(currentText) && getPrev()) {
+            let previous = getPrev();
+            let previousText = getPrevText();
+            let isAllow = /^(?:Yes, and always allow|是，且始终允许)(?:\\s*')?$/i.test(previousText);
+            let isSaveRule = /^(?:Yes, save rule|是，保存规则)(?:\\s*')?$/i.test(previousText);
+            let prevQuoteSuffix = (isAllow || isSaveRule) && previousText.endsWith("'") ? "'" : "";
+            let hasMiddleTarget = false;
+            if (!isAllow && !isSaveRule && previousText.length > 0) {
+                const prev2 = findPreviousTextNode(previous);
+                const prev2Text = prev2 ? norm(prev2.nodeValue) : '';
+                if (/^(?:Yes, and always allow|是，且始终允许)(?:\\s*')?$/i.test(prev2Text)) {
+                    previous = prev2;
+                    isAllow = true;
+                    hasMiddleTarget = true;
+                    prevQuoteSuffix = prev2Text.endsWith("'") ? "'" : "";
+                } else if (/^(?:Yes, save rule|是，保存规则)(?:\\s*')?$/i.test(prev2Text)) {
+                    previous = prev2;
+                    isSaveRule = true;
+                    hasMiddleTarget = true;
+                    prevQuoteSuffix = prev2Text.endsWith("'") ? "'" : "";
+                }
+            }
             if (isAllow || isSaveRule) {
+                const scopeKey = currentText.replace(/^'\\s*/, '');
                 let scopeTrans = "";
-                if (/^in this project$/i.test(currentText)) scopeTrans = "在此项目中";
-                else if (/^when not in a project$/i.test(currentText)) scopeTrans = "在不属于任何项目时";
-                else if (/^in this workspace$/i.test(currentText)) scopeTrans = "在此工作区中";
-                else if (/^in this conversation$/i.test(currentText)) scopeTrans = "在此会话中";
+                if (/^in this project$/i.test(scopeKey)) scopeTrans = "在此项目中";
+                else if (/^when not in a project$/i.test(scopeKey)) scopeTrans = "在不属于任何项目时";
+                else if (/^in this workspace$/i.test(scopeKey)) scopeTrans = "在此工作区中";
+                else if (/^in this conversation$/i.test(scopeKey)) scopeTrans = "在此会话中";
 
                 if (isAllow) {
-                    replaceTextNode(previous, "是，且" + scopeTrans + "始终允许");
+                    replaceTextNode(previous, "是，且" + scopeTrans + "始终允许" + (hasMiddleTarget ? " " : "") + prevQuoteSuffix);
                 } else {
-                    replaceTextNode(previous, "是，" + scopeTrans + "保存规则");
+                    replaceTextNode(previous, "是，" + scopeTrans + "保存规则" + (hasMiddleTarget ? " " : "") + prevQuoteSuffix);
                 }
-                return '';
+                return currentText[0] === "'" ? "'" : '';
             }
         }
 
@@ -7156,7 +7225,7 @@ function getModelUnavailableRetryTranslation(value) {
                 let dynRes;
                 if ((dynRes = getAutomationScheduleRowWordTranslation(node, valNorm)) || (dynRes = getWeekdayLetterTranslation(node, valNorm))) {
                     newVal = dynRes;
-                } else if (map.has(valNorm) && !/^(?:Build With\\b|All (?:automations|scheduled tasks)\\b|Allow reading\\b|No suggestions|Previous match|0 results|Visit$|Browsers?$|enabled$)/i.test(valNorm) && isIsolatedUiControlLabel(node, valNorm, originalVal)) {
+                } else if (map.has(valNorm) && !/^(?:Build With\\b|All (?:automations|scheduled tasks)\\b|Allow reading\\b|No suggestions|Previous match|0 results|Visit$|Browsers?$|enabled$|in this (?:conversation|project|workspace)$|when not in a project$)/i.test(valNorm) && isIsolatedUiControlLabel(node, valNorm, originalVal)) {
                     newVal = map.get(valNorm);
                     if ((valNorm === 'Modified in' || valNorm === 'Also modified in') && /\\s$/.test(originalVal)) {
                         newVal += ' ';
@@ -7508,6 +7577,17 @@ function getModelUnavailableRetryTranslation(value) {
                         }
                     }
 
+                    if (newVal.includes('是，且始终允许')) {
+                        newVal = newVal.replace(/^((?:\\[\\d+\\]|\\d+[.):]?)\\s+)?是，且始终允许\\s+('.+')\\s+(in this conversation|in this project|in this workspace|when not in a project)$/i, (m, prefix, target, scope) => {
+                            const sl = scope.toLowerCase();
+                            const st = sl === 'in this conversation' ? '在此会话中'
+                                : sl === 'in this project' ? '在此项目中'
+                                : sl === 'in this workspace' ? '在此工作区中'
+                                : '在不属于任何项目时';
+                            return (prefix || '') + "是，且" + st + "始终允许 " + target;
+                        });
+                    }
+
                     if (/(?:5-hour|weekly)\\s+limit/i.test(newVal)) {
                         newVal = newVal.replace(/Your 5-hour limit will refresh in (\\d+) days?, (\\d+) hours?\\./gi, (match, d, h) => {
                             return "您的 5 小时配额将在 " + d + " 天 " + h + " 小时后刷新";
@@ -7680,6 +7760,8 @@ function getModelUnavailableRetryTranslation(value) {
         "Add to Chat/Quote": "添加到聊天/引用",
         "Copy Image": "复制图片",
         "Save Image": "保存图片",
+        "Open Image in New Tab": "在新标签页中打开图片",
+        "Copy Image Address": "复制图片地址",
         "Copy Video": "复制视频",
         "Save Video": "保存视频",
         "Cut": "剪切",
@@ -8147,6 +8229,7 @@ function detectInstallationDir(manualDir, options = {}) {
             }
             for (const homeDir of homeDirs) {
                 const userDesktopFiles = [
+                    path.join(homeDir, '.local', 'share', 'applications', 'antigravity-app.desktop'),
                     path.join(homeDir, '.local', 'share', 'applications', 'antigravity.desktop'),
                     path.join(homeDir, '.local', 'share', 'applications', 'Antigravity.desktop')
                 ];
@@ -8171,7 +8254,7 @@ function detectInstallationDir(manualDir, options = {}) {
         const addSystemCandidates = () => {
             try {
                 const whichOut = child_process.execSync(
-                    'command -v antigravity 2>/dev/null || which antigravity 2>/dev/null || command -v antigravity-app 2>/dev/null || which antigravity-app 2>/dev/null || command -v agy 2>/dev/null || which agy 2>/dev/null || command -v Antigravity 2>/dev/null || which Antigravity 2>/dev/null',
+                    'command -v antigravity-app 2>/dev/null || which antigravity-app 2>/dev/null || command -v antigravity 2>/dev/null || which antigravity 2>/dev/null || command -v agy 2>/dev/null || which agy 2>/dev/null || command -v Antigravity 2>/dev/null || which Antigravity 2>/dev/null',
                     { encoding: 'utf-8' }
                 ).trim();
                 if (whichOut && fs.existsSync(whichOut)) {
@@ -8193,8 +8276,10 @@ function detectInstallationDir(manualDir, options = {}) {
             } catch (e) {}
 
             const desktopFiles = [
+                '/usr/share/applications/antigravity-app.desktop',
                 '/usr/share/applications/antigravity.desktop',
                 '/usr/share/applications/Antigravity.desktop',
+                '/usr/local/share/applications/antigravity-app.desktop',
                 '/usr/local/share/applications/antigravity.desktop',
                 '/usr/local/share/applications/Antigravity.desktop'
             ];
@@ -9036,6 +9121,8 @@ ${translationJs}
         "Add to Chat/Quote": "添加到聊天/引用",
         "Copy Image": "复制图片",
         "Save Image": "保存图片",
+        "Open Image in New Tab": "在新标签页中打开图片",
+        "Copy Image Address": "复制图片地址",
         "Copy Video": "复制视频",
         "Save Video": "保存视频",
         "Close Tab": "关闭标签页",
@@ -9163,7 +9250,7 @@ ${translationJs}
                 filePatches["dist/main.js"] = filePatches["dist/main.js"] + "\n'__AG_PLUGIN_TR_START__';\ntry{require('./pluginTranslator.js');}catch(_e){}\n'__AG_PLUGIN_TR_END__';\n";
             }
             if (typeof filePatches["dist/preload.js"] === "string") {
-                filePatches["dist/preload.js"] = filePatches["dist/preload.js"] + "\n'__AG_PLUGIN_TR_BRIDGE_START__';\ntry{electron_1.contextBridge.exposeInMainWorld('__agTrBridge',{translate:(texts,force,cacheOnly)=>electron_1.ipcRenderer.invoke('ag-tr:translate',{texts,force:Boolean(force),cacheOnly:Boolean(cacheOnly)}),translateAppFrame:(opts)=>electron_1.ipcRenderer.invoke('ag-tr:translate-app-frame',opts),setAppFrameMode:(opts)=>electron_1.ipcRenderer.invoke('ag-tr:set-app-frame-mode',opts),getConfig:()=>electron_1.ipcRenderer.invoke('ag-tr:config-get'),setConfig:(config)=>electron_1.ipcRenderer.invoke('ag-tr:config-set',config),clearCache:()=>electron_1.ipcRenderer.invoke('ag-tr:cache-clear'),testConfig:(config)=>electron_1.ipcRenderer.invoke('ag-tr:test',config)});}catch(_e){}\n'__AG_PLUGIN_TR_BRIDGE_END__';\n";
+                filePatches["dist/preload.js"] = filePatches["dist/preload.js"] + "\n'__AG_PLUGIN_TR_BRIDGE_START__';\ntry{electron_1.contextBridge.exposeInMainWorld('__agTrBridge',{translate:(texts,force,cacheOnly)=>electron_1.ipcRenderer.invoke('ag-tr:translate',{texts,force:Boolean(force),cacheOnly:Boolean(cacheOnly)}),getConfig:()=>electron_1.ipcRenderer.invoke('ag-tr:config-get'),setConfig:(config)=>electron_1.ipcRenderer.invoke('ag-tr:config-set',config),clearCache:()=>electron_1.ipcRenderer.invoke('ag-tr:cache-clear'),testConfig:(config)=>electron_1.ipcRenderer.invoke('ag-tr:test',config)});}catch(_e){}\n'__AG_PLUGIN_TR_BRIDGE_END__';\n";
             }
             console.log(`[修改] 插件详情页按需翻译模块注入成功！`);
         } catch (trErr) {
@@ -9449,8 +9536,8 @@ function main() {
                     }
                 } else {
                     const exeCandidates = [
-                        path.join(installDir, 'antigravity'),
                         path.join(installDir, 'antigravity-app'),
+                        path.join(installDir, 'antigravity'),
                         path.join(installDir, 'Antigravity'),
                         path.join(installDir, 'bin', 'antigravity'),
                     ];
@@ -9465,7 +9552,7 @@ function main() {
                     }
                     if (!launched) {
                         try {
-                            const whichOut = child_process.execSync('command -v antigravity 2>/dev/null || which antigravity 2>/dev/null || command -v antigravity-app 2>/dev/null || which antigravity-app 2>/dev/null || command -v Antigravity 2>/dev/null || which Antigravity 2>/dev/null || command -v agy 2>/dev/null || which agy 2>/dev/null', { encoding: 'utf-8' }).trim();
+                            const whichOut = child_process.execSync('command -v antigravity-app 2>/dev/null || which antigravity-app 2>/dev/null || command -v antigravity 2>/dev/null || which antigravity 2>/dev/null || command -v Antigravity 2>/dev/null || which Antigravity 2>/dev/null || command -v agy 2>/dev/null || which agy 2>/dev/null', { encoding: 'utf-8' }).trim();
                             if (whichOut) {
                                 const child = child_process.spawn(whichOut, [], { detached: true, stdio: 'ignore' });
                                 child.unref();
